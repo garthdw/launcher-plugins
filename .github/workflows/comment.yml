@@ -52,7 +52,7 @@ jobs:
             {
               echo "### This uses the network"
               echo
-              echo "That can be fine. Check that each call sends data only where the plugin's description says, and only what it needs. The addresses include any it only opens in the browser. The scan can miss calls."
+              echo "That can be fine. Check that each call sends data only where the plugin's description says, and only what it needs. The addresses include any it only opens in the browser. \`new\` marks a plugin's first use of the network, not each call that was added. The scan can miss calls."
               echo
               # GitHub refuses a comment over 65,536 characters.
               if [ "$(wc -c < "$calls")" -gt 40000 ]; then

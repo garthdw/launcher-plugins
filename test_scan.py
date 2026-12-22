@@ -127,6 +127,24 @@ class ScanTest(RegistryCase):
         self.scanned({"plugins/one/run.js": "global.fetch(url)\n"}, fails=False)
         self.assertEqual(self.network.read_text(), "new one/run.js:1: global.fetch(url)\n")
 
+    def test_a_network_call_over_several_lines_is_listed_whole(self):
+        self.scanned({
+            "plugins/one/run.sh": '#!/bin/sh\ncurl -s \\\n  -d "$1" \\\n  "$host"\necho done\n',
+            "plugins/one/run.py": 'run(["curl",\n  host,\n])\nprint()\n',
+        }, fails=False)
+        self.assertEqual(self.network.read_text().splitlines(), [
+            'new one/run.py:1: run(["curl", host, ])', 'new one/run.sh:2: curl -s \\ -d "$1" \\ "$host"',
+        ])
+
+    def test_an_address_in_capitals_is_listed(self):
+        self.scanned({"plugins/one/run.sh": "#!/bin/sh\ncurl HTTPS://a.example\n"}, fails=False)
+        self.assertIn("one has the address HTTPS://a.example\n", self.network.read_text())
+
+    def test_only_a_first_use_of_the_network_is_listed_as_new(self):
+        self.base = self.registry.commit({"plugins/one/run.sh": "#!/bin/sh\ncurl x\n"})
+        self.scanned({"plugins/one/run.js": "fetch(url)\n"}, fails=False)
+        self.assertEqual(self.network.read_text(), "one/run.js:1: fetch(url)\none/run.sh:2: curl x\n")
+
     def test_padding_cant_push_a_network_call_out_of_sight(self):
         padded = f"true; {' ' * 300}curl x\ntrue {'x ' * 300}; curl x\n"
         self.scanned({"plugins/one/run.sh": f"#!/bin/sh\n{padded}"}, fails=False)

@@ -28,7 +28,9 @@ SKIPPED_RULE = "python.lang.security.audit.dynamic-urllib-use-detected.dynamic-u
 SKIPPED_TEST = "B310"
 NETWORK_RULES = {"uses-network", "uses-fetch"}
 # Not the ones that XML, such as an SVG, names its formats with.
-ADDRESS = re.compile(r"""https?://(?!www\.w3\.org/)[^\s"'`<>)\\]+""")
+ADDRESS = re.compile(r"""https?://(?!www\.w3\.org/)[^\s"'`<>)\\]+""", re.IGNORECASE)
+# A line, and those after it while each ends as one that goes on does.
+WHOLE_CALL = re.compile(r"(?:.*[\\(\[{,][ \t\r]*\n){0,20}.*")
 INTERPRETERS = {"python": ".py", "node": ".js", "ruby": ".rb", "php": ".php"}
 # Anything else is read as shell, so a script can't avoid the shell rules by its name.
 KNOWN_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".php", ".swift", ".toml", ".json", ".yml", ".yaml", ".svg", ".md", ".txt"}
@@ -108,15 +110,18 @@ def find(plugins, rules):
 def network_use(name, files, findings, old):
     """The lines of a plugin that use the network, then every address in its files."""
     contents = texts(files)
+    new = "" if old & NETWORK_RULES else "new "
     calls = [
-        f"{'' if rule in old else 'new '}{name}/{path}:{line}: "
-        + textwrap.shorten(contents[path].split("\n")[line - 1], 200, placeholder=" [cut]")
+        f"{new}{name}/{path}:{line}: "
+        + textwrap.shorten(WHOLE_CALL.match(contents[path].split("\n", line - 1)[-1])[0], 200, placeholder=" [cut]")
         for rule, path, line, *_ in findings if rule in NETWORK_RULES
     ]
     if not calls:
         return []
-    addresses = [address for text in contents.values() for address in ADDRESS.findall(text)]
-    return calls + [f"{name} has the address {address}" for address in dict.fromkeys(addresses)]
+    # A dict, to list each once and in order.
+    return calls + list(dict.fromkeys(
+        f"{name} has the address {address}" for text in contents.values() for address in ADDRESS.findall(text)
+    ))
 
 
 def scan(base, network=None, rules=RULES):
