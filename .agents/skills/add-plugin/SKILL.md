@@ -19,6 +19,10 @@ The format and protocol are in Launcher's [plugin reference](https://github.com/
 
 Commit, since the checks read commits, then run the three commands under "What the checks need" in `CONTRIBUTING.md`. Fix what the scan refuses; add to `exceptions.toml` only with a reason a reviewer would accept.
 
+## Let the user try it
+
+`scripts/try plugins/NAME` opens a second Launcher with only this plugin, on temporary settings, until Ctrl-C. Give the user the command to run in their own terminal, with a few queries to type and what each should show. Its folder can be in another worktree.
+
 ## Take screenshots
 
 `scripts/screenshot` runs a second Launcher on temporary settings with only this plugin, and saves just its window. It needs a checkout of [Launcher](https://github.com/garthdw/launcher) beside this repository, or at `$LAUNCHER_REPO`, built with its `scripts/bundle`. Its comment lists the options. Each run takes the keyboard for a few seconds, so tell the user before starting.

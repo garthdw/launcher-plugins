@@ -1,6 +1,6 @@
 # Contribute a plugin
 
-First [write the plugin](https://github.com/garthdw/launcher/blob/main/docs/external-plugins/write-a-plugin.md) and use it from `~/.config/launcher/plugins/`. Then open a pull request with one plugin in it, in one of two ways:
+First [write the plugin](https://github.com/garthdw/launcher/blob/main/docs/external-plugins/write-a-plugin.md) and try it with `scripts/try plugins/<name>`, which opens a second Launcher with only that plugin and leaves your own alone. Then open a pull request with one plugin in it, in one of two ways:
 
 - **Kept here:** add its folder as `plugins/<name>/`. You license it as this repository is.
 - **Kept in your repository:** add `external/<name>.toml`, naming the commit to list:
