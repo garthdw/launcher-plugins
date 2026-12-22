@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Runs on Python 3.9, which Apple's command line tools install: `requires` can't ask for a later one.
+from __future__ import annotations
+
 import html
 import json
 import os
@@ -100,12 +103,13 @@ class Courier:
         return f"{PREFIX}{self.key} {reference}"
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class Shiplogic(Courier):
     """A courier whose customer portal runs on Shiplogic."""
 
-    portal: str
-    provider_id: int
+    # Always given: Python 3.9 needs defaults after a parent's.
+    portal: str = ""
+    provider_id: int = 0
 
     def fetch(self, reference, timeout):
         params = {"tracking_reference": reference, "provider_id": self.provider_id}
@@ -251,7 +255,9 @@ def local_time(stamp, fmt="%a %d %b %H:%M"):
     if not stamp:
         return ""
     try:
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime(fmt)
+        # Before Python 3.11, only a fraction of 3 or 6 digits can be read.
+        whole_seconds = re.sub(r"\.\d+", "", stamp).replace("Z", "+00:00")
+        return datetime.fromisoformat(whole_seconds).astimezone().strftime(fmt)
     except ValueError:
         return stamp
 
