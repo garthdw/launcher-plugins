@@ -1,0 +1,34 @@
+name = "parcels"
+title = "Parcels"
+description = """
+Tracks parcels sent with South African couriers.
+- `track ` lists saved shipments, refreshing any not yet delivered at most every 5 minutes; press ↵ to look one up.
+- `track <reference>` asks the courier its format suggests, then the rest of The Courier Guy, Fastway and Bob Go.
+- `track <courier> <reference>` asks one courier: `tcg`, `fastway`, `bobgo`, `parcelninja`, `ie` (Internet Express), `citi` (Citi-Sprint), `courierit`, `mte` (MTE Xpress), `klm` (KLM Express Logistics) or `urgentgo`.
+- Typing or pasting a Courier Guy reference such as `T000012345678`, a Fastway one such as `BR0012345678`, a Bob Go one such as `UAABC123` or a Parcelninja one such as `PNJ12345678` looks it up too. Six-character Courier Guy references need `track `.
+- Use ⌘K to save a shipment to history or remove a saved one.
+"""
+exec = "parcels.py"
+requires = ["python3"]
+# Fits two rounds of lookups at LOOKUP_TIMEOUT each.
+timeout_ms = 20000
+pause_ms = 350
+
+[[command]]
+id = "fill-track"
+title = "Track a parcel"
+subtitle = "track <tracking reference>"
+icon = "search"
+fill = "track "
+
+[[prefix]]
+id = "track"
+prefix = "track "
+title = "Track {arg}"
+icon = "search"
+dynamic = true
+min_chars = 0
+
+[[provider]]
+id = "reference"
+min_chars = 8

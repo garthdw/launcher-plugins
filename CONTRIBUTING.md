@@ -34,6 +34,8 @@ uv run registry.py check installer/target/debug/installer
 uv run scan.py origin/main
 ```
 
+If the plugin has tests, in `test_*.py` files beside `plugin.toml` that use `unittest`, run `uv run registry.py test origin/main` too. It runs only those of the plugins you changed, as the checks do.
+
 When you change the Python here or `rules.yml`, run `uv run -m unittest` too.
 
 ## What a review checks

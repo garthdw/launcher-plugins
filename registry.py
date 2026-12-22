@@ -1,11 +1,12 @@
 """Checks, builds and publishes the registry. Needs git, and an installer built from `installer/`.
 
 registry.py check INSTALLER                 checks every plugin, and installs each as Launcher does
+registry.py test BASE                       runs the Python tests of plugins kept here that changed since BASE
 registry.py diff BASE                       prints what changed since BASE in plugins kept elsewhere
 registry.py build INSTALLER DIST [PREVIOUS] writes the index and the archives not in PREVIOUS, an index
 registry.py publish DIST                    releases the new archives, then replaces the published index
 
-Plugins are read from commits, so commit a change before checking it. Nothing here runs a plugin.
+Plugins are read from commits, so commit a change before checking it. Only `test` runs a plugin.
 """
 
 import base64
@@ -323,6 +324,26 @@ def check(installer):
         raise Problem("\n".join(problems))
 
 
+def test(base):
+    before = sources(base)
+    problems = []
+    for name, source in sources("HEAD").items():
+        files = read(source) if source.repository == REGISTRY and source != before.get(name) else {}
+        if not any(re.fullmatch(r"test\w*\.py", path) for path in files):
+            continue
+        with tempfile.TemporaryDirectory() as folder:
+            write(files, Path(folder))
+            done = subprocess.run(
+                [sys.executable, "-m", "unittest", "discover", "--start-directory", folder], capture_output=True, text=True
+            )
+        if done.returncode:
+            problems.append(f"{name}: {(done.stdout + done.stderr).strip()}")
+        else:
+            print(f"tested {name}")
+    if problems:
+        raise Problem("\n".join(problems))
+
+
 def printable(line):
     """The line, as its escapes if it has characters that don't show, other than tabs."""
     return line if line.replace("\t", "").isprintable() else ascii(line)[1:-1]
@@ -410,6 +431,8 @@ def main():
     match sys.argv[1:]:
         case ["check", installer]:
             check(installer)
+        case ["test", base]:
+            test(base)
         case ["diff", base]:
             diff(base)
         case ["build", installer, dist]:
