@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   network:
-    if: github.event.workflow_run.conclusion != 'cancelled'
+    if: contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -24,25 +24,44 @@ jobs:
           RUN: ${{ github.event.workflow_run.id }}
           HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           # The event names no pull request when it's from a fork. None is found once a newer commit is pushed.
-          number=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f head="$HEAD" \
-            --jq 'map(select(.head.sha == env.SHA))[0].number // empty')
-          if [ -z "$number" ]; then
+          numbers=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f head="$HEAD" \
+            --jq 'map(select(.head.sha == env.SHA).number) | join(" ")')
+          case "$numbers" in
+            "") exit ;;
+            *" "*)
+              echo "::warning::Pull requests $numbers have the same commit, and nothing says which of them this run checked."
+              exit ;;
+          esac
+          number=$numbers
+          commented=$(gh pr view "$number" --json comments --jq 'any(.comments[]; .viewerDidAuthor)')
+
+          if [ "$(gh api --method GET "repos/$GH_REPO/actions/runs/$RUN/artifacts" -f name=network --jq .total_count)" = 0 ]; then
+            if [ "$commented" = true ]; then
+              gh pr comment "$number" --edit-last --body "The scan of $SHA didn't finish, so its network calls aren't known. See [the check]($RUN_URL)."
+            fi
             exit
           fi
           gh run download "$RUN" --name network --dir "$RUNNER_TEMP/network"
-          calls="$RUNNER_TEMP/network/network.txt"
+          calls="$RUNNER_TEMP/calls.txt"
+          # The pull request controls this text. Indented, plain ASCII can't end the code block below.
+          LC_ALL=C tr -cd '\t\n -~' < "$RUNNER_TEMP/network/network.txt" > "$calls"
           if [ -s "$calls" ]; then
             {
               echo "### This uses the network"
               echo
               echo "That can be fine. Check that each call sends data only where the plugin's description says, and only what it needs. The addresses include any it only opens in the browser. The scan can miss calls."
               echo
-              # The pull request controls this text. Indented, plain ASCII can't end the code block, and GitHub refuses over 65,536 characters.
-              LC_ALL=C tr -cd '\t\n -~' < "$calls" | head -c 40000 | sed 's/^/    /'
+              # GitHub refuses a comment over 65,536 characters.
+              if [ "$(wc -c < "$calls")" -gt 40000 ]; then
+                echo "**This list is cut short.** The \`network\` file of [the check]($RUN_URL) has all of it."
+                echo
+              fi
+              head -c 40000 "$calls" | sed 's/^/    /'
             } > "$RUNNER_TEMP/comment.md"
             gh pr comment "$number" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
-          elif [ "$(gh pr view "$number" --json comments --jq 'any(.comments[]; .viewerDidAuthor)')" = true ]; then
+          elif [ "$commented" = true ]; then
             gh pr comment "$number" --delete-last --yes
           fi

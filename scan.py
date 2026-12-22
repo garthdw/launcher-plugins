@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import tomllib
 from pathlib import Path
 
@@ -25,6 +26,7 @@ RULES = [str(registry.ROOT / "rules.yml"), "p/default", "p/command-injection", "
 # Every fetch in Python, which `uses-network` reports without failing.
 SKIPPED_RULE = "python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected"
 SKIPPED_TEST = "B310"
+NETWORK_RULES = {"uses-network", "uses-fetch"}
 # Not the ones that XML, such as an SVG, names its formats with.
 ADDRESS = re.compile(r"""https?://(?!www\.w3\.org/)[^\s"'`<>)\\]+""")
 INTERPRETERS = {"python": ".py", "node": ".js", "ruby": ".rb", "php": ".php"}
@@ -103,17 +105,18 @@ def find(plugins, rules):
     return {key: sorted(set(findings)) for key, findings in found.items()}
 
 
-def network_use(name, files, findings, new):
+def network_use(name, files, findings, old):
     """The lines of a plugin that use the network, then every address in its files."""
     contents = texts(files)
     calls = [
-        f"{new}{name}/{path}:{line}: {contents[path].split('\n')[line - 1].strip()[:200]}"
-        for rule, path, line, *_ in findings if rule == "uses-network"
+        f"{'' if rule in old else 'new '}{name}/{path}:{line}: "
+        + textwrap.shorten(contents[path].split("\n")[line - 1], 200, placeholder=" [cut]")
+        for rule, path, line, *_ in findings if rule in NETWORK_RULES
     ]
     if not calls:
         return []
     addresses = [address for text in contents.values() for address in ADDRESS.findall(text)]
-    return calls + [f"{name} has the address {address[:200]}" for address in dict.fromkeys(addresses)]
+    return calls + [f"{name} has the address {address}" for address in dict.fromkeys(addresses)]
 
 
 def scan(base, network=None, rules=RULES):
@@ -138,9 +141,10 @@ def scan(base, network=None, rules=RULES):
             if state == "FAILS":
                 failed.append(name)
         if name in changed:
-            used += network_use(name, registry.read(source), found["after", name], "" if "uses-network" in old else "new ")
+            used += network_use(name, registry.read(source), found["after", name], old)
     if network:
-        Path(network).write_text("".join(f"{registry.printable(line)}\n" for line in used))
+        # As ASCII, so a letter that looks like another shows in an address.
+        Path(network).write_text("".join(f"{registry.printable(line)}\n" for line in used), "ascii", "backslashreplace")
     print("## Scan\n")
     print(registry.fenced("\n".join(map(registry.printable, lines)) or "Nothing found."))
     if failed:

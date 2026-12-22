@@ -32,4 +32,12 @@ rules:
     languages: [regex]
     severity: INFO
     message: Uses the network.
-    pattern-regex: \b(curl|wget|nc|ncat|ssh|scp|rsync|telnet)\s|/dev/tcp/|\burlopen\b|\b(requests|httpx)\.|(?<!def )(?<!\.)\bfetch\(|\b(window|globalThis)\.fetch\(|["'](node:)?https?["']|\bURLSession\b|\bNet::HTTP\b
+    pattern-regex: \b(curl|wget|nc|ncat|ssh|scp|rsync|telnet)[\s"']|/dev/tcp/|\burl(open|retrieve)\b|\b(requests|httpx)\.|["'](node:)?https?["']|\bURLSession\b|\bNet::HTTP\b
+  # In the other languages, `fetch` is only a name that a plugin or a collection gives a method.
+  - id: uses-fetch
+    languages: [regex]
+    severity: INFO
+    message: Uses the network.
+    paths:
+      exclude: ["*.py", "*.rb", "*.php", "*.swift"]
+    pattern-regex: \bfetch\(
