@@ -1,6 +1,9 @@
 """Scans every plugin for risky code, and reports in Markdown what it finds and what's new since BASE.
 
-scan.py BASE
+scan.py BASE [NETWORK]
+
+Lists the network calls of the plugins that changed, and the addresses in them, in NETWORK, a file,
+for a comment on the pull request.
 
 Run it with `uv run`, which installs the tools it needs. Finds careless code and plain
 abuse: someone hiding what a script does can get past it, so it doesn't stand in for a review.
@@ -22,6 +25,7 @@ RULES = [str(registry.ROOT / "rules.yml"), "p/default", "p/command-injection", "
 # Every fetch in Python, which `uses-network` reports without failing.
 SKIPPED_RULE = "python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected"
 SKIPPED_TEST = "B310"
+ADDRESS = re.compile(r"""https?://[^\s"'`<>)\\]+""")
 INTERPRETERS = {"python": ".py", "node": ".js", "ruby": ".rb", "php": ".php"}
 # Anything else is read as shell, so a script can't avoid the shell rules by its name.
 KNOWN_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".php", ".swift", ".toml", ".json", ".yml", ".yaml", ".svg", ".md", ".txt"}
@@ -97,7 +101,25 @@ def find(plugins, rules):
     return {key: sorted(set(findings)) for key, findings in found.items()}
 
 
-def scan(base, rules=RULES):
+def printable(line):
+    return line if line.isprintable() else ascii(line)[1:-1]
+
+
+def network_use(name, files, findings, new):
+    """The lines of a plugin that use the network, then every address in its files."""
+    texts = {path: contents.decode(errors="replace") for path, (_, contents) in files.items() if not registry.is_png(contents)}
+    calls = [
+        f"{new}{name}/{path}:{line}: {texts[path].split('\n')[line - 1].strip()[:200]}"
+        for rule, path, line, *_ in findings if rule == "uses-network"
+    ]
+    if not calls:
+        return []
+    # Every SVG names its format with an address.
+    addresses = [address for path, text in texts.items() if not path.endswith(".svg") for address in ADDRESS.findall(text)]
+    return calls + [f"{name} has the address {address[:200]}" for address in dict.fromkeys(addresses)]
+
+
+def scan(base, network=None, rules=RULES):
     before, after = registry.sources(base), registry.sources("HEAD")
     exceptions = tomllib.loads((registry.ROOT / "exceptions.toml").read_text())
     if unknown := exceptions.keys() - after.keys():
@@ -108,8 +130,8 @@ def scan(base, rules=RULES):
         | {("before", name): registry.read(before[name]) for name in changed},
         rules,
     )
-    lines, failed = [], []
-    for name in after:
+    lines, failed, used = [], [], []
+    for name, source in after.items():
         old = {rule for rule, *_ in found.get(("before", name), [])}
         for rule, path, line, message, fails in found["after", name]:
             reason = exceptions.get(name, {}).get(rule)
@@ -118,8 +140,12 @@ def scan(base, rules=RULES):
             lines.append(f"{new}{state}: {name}/{path}:{line} {rule}: {' '.join((reason or message).split())}")
             if state == "FAILS":
                 failed.append(name)
+        if name not in before or name in changed:
+            used += network_use(name, registry.read(source), found["after", name], "" if "uses-network" in old else "new ")
+    if network:
+        Path(network).write_text("".join(f"{printable(line)}\n" for line in used))
     print("## Scan\n")
-    print(registry.fenced("\n".join(line if line.isprintable() else ascii(line)[1:-1] for line in lines) or "Nothing found."))
+    print(registry.fenced("\n".join(map(printable, lines)) or "Nothing found."))
     if failed:
         raise Problem(f"the scan found risky code in {', '.join(dict.fromkeys(failed))}: see the job's summary")
 
@@ -127,8 +153,8 @@ def scan(base, rules=RULES):
 if __name__ == "__main__":
     try:
         match sys.argv[1:]:
-            case [base]:
-                scan(base)
+            case [_] | [_, _]:
+                scan(*sys.argv[1:])
             case _:
                 sys.exit(__doc__)
     except Problem as problem:

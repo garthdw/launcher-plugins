@@ -1,0 +1,48 @@
+name: comment
+
+# Runs main's copy of this file, so it can have a token that comments. It must run nothing from the pull request.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [check]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  network:
+    if: github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Comment with how the plugins that changed use the network
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # The event names no pull request when it's from a fork. None is found once a newer commit is pushed.
+          number=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f head="$HEAD" \
+            --jq 'map(select(.head.sha == env.SHA))[0].number // empty')
+          if [ -z "$number" ]; then
+            exit
+          fi
+          gh run download "$RUN" --name network --dir "$RUNNER_TEMP/network"
+          calls="$RUNNER_TEMP/network/network.txt"
+          if [ -s "$calls" ]; then
+            {
+              echo "### This uses the network"
+              echo
+              echo "That can be fine. Check that each call sends data only where the plugin's description says, and only what it needs. The addresses include any it only opens in the browser. The scan can miss calls."
+              echo
+              # The pull request controls this text. Indented, plain ASCII can't end the code block, and GitHub refuses over 65,536 characters.
+              LC_ALL=C tr -cd '\n -~' < "$calls" | head -c 40000 | sed 's/^/    /'
+            } > "$RUNNER_TEMP/comment.md"
+            gh pr comment "$number" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
+          elif [ "$(gh pr view "$number" --json comments --jq 'any(.comments[]; .viewerDidAuthor)')" = true ]; then
+            gh pr comment "$number" --delete-last --yes
+          fi
