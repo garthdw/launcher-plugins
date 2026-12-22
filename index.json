@@ -10,6 +10,8 @@
       "source": "https://github.com/garthdw/launcher-plugins/tree/51fe1c044671c19852f1b7640cae72fb720cc9b5/plugins/clipboard",
       "archive": "https://github.com/garthdw/launcher-plugins/releases/download/clipboard-aae0eccb6c930686/clipboard-aae0eccb6c930686.tar.gz",
       "sha256": "aae0eccb6c9306860c417cb3f6363aac7650c4d4aa510a219db421c8fc4f9234",
+      "added": "2026-12-22T07:30:45Z",
+      "modified": "2026-12-22T07:30:45Z",
       "downloads": 1
     },
     {
@@ -23,6 +25,8 @@
       "source": "https://github.com/garthdw/launcher-plugins/tree/51fe1c044671c19852f1b7640cae72fb720cc9b5/plugins/ping",
       "archive": "https://github.com/garthdw/launcher-plugins/releases/download/ping-5499adbedb1c9f47/ping-5499adbedb1c9f47.tar.gz",
       "sha256": "5499adbedb1c9f4726fa689649cc10ca451e7133b9a7f62e0a0955f6fb3865d2",
+      "added": "2026-12-22T07:30:45Z",
+      "modified": "2026-12-22T07:30:45Z",
       "downloads": 2
     },
     {
@@ -36,6 +40,8 @@
       "source": "https://github.com/garthdw/launcher-plugins/tree/51fe1c044671c19852f1b7640cae72fb720cc9b5/plugins/repos",
       "archive": "https://github.com/garthdw/launcher-plugins/releases/download/repos-d5b0319a2763496d/repos-d5b0319a2763496d.tar.gz",
       "sha256": "d5b0319a2763496d9dcb59ca76c0d12222e4ff325e3795e1ee69152b788a0fe6",
+      "added": "2026-12-22T07:30:45Z",
+      "modified": "2026-12-22T07:30:45Z",
       "downloads": 1
     },
     {
@@ -49,6 +55,8 @@
       "source": "https://github.com/garthdw/launcher-plugins/tree/51fe1c044671c19852f1b7640cae72fb720cc9b5/plugins/snippets",
       "archive": "https://github.com/garthdw/launcher-plugins/releases/download/snippets-3bb5298e0648c3d6/snippets-3bb5298e0648c3d6.tar.gz",
       "sha256": "3bb5298e0648c3d6bba4297a70165e0505d9fa2c32e0d4e924e37254cc151c36",
+      "added": "2026-12-22T07:30:45Z",
+      "modified": "2026-12-22T07:30:45Z",
       "downloads": 1
     },
     {
@@ -62,6 +70,8 @@
       "source": "https://github.com/garthdw/launcher-plugins/tree/51fe1c044671c19852f1b7640cae72fb720cc9b5/plugins/web-search",
       "archive": "https://github.com/garthdw/launcher-plugins/releases/download/web-search-4893d16ba6d92f75/web-search-4893d16ba6d92f75.tar.gz",
       "sha256": "4893d16ba6d92f75a3c168c64d5827e0243b5fb499fe6aa85a3401bc93a6ba8a",
+      "added": "2026-12-22T07:30:45Z",
+      "modified": "2026-12-22T07:30:45Z",
       "downloads": 1
     }
   ]
