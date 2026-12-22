@@ -38,7 +38,7 @@ When you change the Python here or `rules.yml`, run `uv run -m unittest` too.
 
 ## What a review checks
 
-The reviewer reads every line that changed. For a plugin kept elsewhere, the check's summary shows them. The summary also lists what the scan found, and marks what's new in this version, such as a first use of the network. The scan misses code that hides what it does, so a clean one proves nothing.
+The reviewer reads every line that changed. For a plugin kept elsewhere, the check's summary shows them. The summary also lists what the scan found, and marks what's new in this version, such as a first use of the network. When a plugin that changed uses the network, a comment on the pull request lists the calls and the addresses in its files: they're allowed, but say in the description where they send data. The scan misses code that hides what it does, so a clean one proves nothing.
 
 - It does what its title and description say, and nothing they leave out.
 - It downloads no code to run, and doesn't update itself.

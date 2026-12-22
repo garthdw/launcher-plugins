@@ -323,17 +323,18 @@ def check(installer):
         raise Problem("\n".join(problems))
 
 
+def printable(line):
+    """The line, as its escapes if it has characters that don't show, other than tabs."""
+    return line if line.replace("\t", "").isprintable() else ascii(line)[1:-1]
+
+
 def lines_to_show(file):
     if file is None:
         return []
     contents = file[1]
     if is_png(contents):
         return [f"a PNG of {len(contents)} bytes, SHA-256 {hashlib.sha256(contents).hexdigest()}"]
-    # Characters that don't show, but for tabs, as their escapes.
-    return [
-        line if line.replace("\t", "").isprintable() else ascii(line)[1:-1]
-        for line in contents.decode(errors="backslashreplace").split("\n")
-    ]
+    return [printable(line) for line in contents.decode(errors="backslashreplace").split("\n")]
 
 
 def fenced(text, language=""):

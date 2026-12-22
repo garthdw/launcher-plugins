@@ -29,7 +29,15 @@ jobs:
         run: uv run --locked registry.py diff 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scan the plugins for risky code
-        run: uv run --locked scan.py 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+        run: uv run --locked scan.py 'HEAD^1' "$RUNNER_TEMP/network.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # For comment.yml, since a fork's pull request gets no token that can comment.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: network
+          path: ${{ runner.temp }}/network.txt
+          retention-days: 7
 
       - name: Scan the workflows
         run: uv run --locked zizmor --offline .github
