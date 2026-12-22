@@ -72,10 +72,6 @@ cp -R "$plugin" "$work/plugins/$name"
 } >"$work/config.toml"
 export LAUNCHER_CONFIG_DIR="$work"
 
-wait_seconds() {
-    osascript -e "delay $1"
-}
-
 window_of_process() {
     osascript -l JavaScript - "$process" <<'EOF'
 ObjC.import('CoreGraphics')
@@ -101,7 +97,7 @@ wait_for() {
             cat "$work/log" >&2
             fail "$problem"
         fi
-        wait_seconds 0.1
+        sleep 0.1
     done
 }
 
@@ -110,7 +106,7 @@ if [ "$query" = --settings ]; then
     process=$!
     window_open() { [ -n "$(window_of_process)" ]; }
     wait_for "the settings window never opened" window_open
-    wait_seconds 1
+    sleep 1
     osascript - "$process" "$title" "$height" <<'EOF' >/dev/null
 on run {settingsID, pluginTitle, windowHeight}
     tell application "System Events" to tell (first process whose unix id is (settingsID as integer))
@@ -127,15 +123,15 @@ else
     # Plain grey behind the panel, so its glass shows nothing of what's open.
     "$launcher/scripts/backdrop" &
     backdrop=$!
-    wait_seconds 0.5
+    sleep 0.5
     LAUNCHER_OPEN=$query "$app/MacOS/Launcher" 2>"$work/log" &
     process=$!
     panel_focused() { grep -q 'summon to focus' "$work/log"; }
     wait_for "the panel never took focus; is the screen locked?" panel_focused
-    wait_seconds "$answer_seconds"
+    sleep "$answer_seconds"
     [ $# -eq 0 ] || "$launcher/scripts/press" "$@"
 fi
-wait_seconds 1
+sleep 1
 
 window=$(window_of_process)
 [ -n "$window" ] || fail "the window closed before the capture; typing or clicking elsewhere hides the panel"
