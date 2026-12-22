@@ -237,9 +237,14 @@ COURIERS = {
 def load_history():
     try:
         entries = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+        if not isinstance(entries, list):
+            raise ValueError("it isn't a list")
+        return entries
+    except FileNotFoundError:
         return []
-    return entries if isinstance(entries, list) else []
+    except (OSError, ValueError) as error:
+        # Launcher shows this. Carrying on without the entries would have the next save overwrite them.
+        sys.exit(f"Can't read {HISTORY_PATH}: {error} ({HISTORY_PATH.resolve()})")
 
 
 def save_history(entries):
