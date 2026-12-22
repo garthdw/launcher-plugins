@@ -204,6 +204,21 @@ def oldest_launchers(names):
     return oldest
 
 
+def revoked_versions():
+    given = tomllib.loads((ROOT / "revoked.toml").read_text())
+    if given.keys() - {"revoked"}:
+        raise Problem("revoked.toml: every entry starts with [[revoked]]")
+    versions = given.get("revoked", [])
+    patterns = {"name": r"[a-z0-9][a-z0-9-]*", "sha256": r"[0-9a-f]{64}", "reason": r"\S.*"}
+    for version in versions:
+        if version.keys() != patterns.keys():
+            raise Problem(f"revoked.toml: an entry has {', '.join(patterns)}, and nothing else")
+        for key, pattern in patterns.items():
+            if not re.fullmatch(pattern, str(version[key])) or not str(version[key]).isprintable():
+                raise Problem(f"revoked.toml: `{version['name']}` has a wrong `{key}`")
+    return versions
+
+
 def entry(installer, name, source, base, dist):
     files = read(source)
     if "plugin.toml" not in files:
@@ -238,6 +253,7 @@ def build(installer, dist, base=RELEASES, previous=()):
     dist = Path(dist)
     listed = sources("HEAD")
     oldest = oldest_launchers(listed)
+    revoked = revoked_versions()
     # An entry already published stays as it is, so an author who deletes a repository doesn't stop the rest.
     published = {(plugin["name"], plugin["source"]): plugin for plugin in previous}
     plugins, problems = [], []
@@ -247,12 +263,16 @@ def build(installer, dist, base=RELEASES, previous=()):
         except Problem as problem:
             problems.append(f"{name}: {problem}")
             continue
+        if any((version["name"], version["sha256"]) == (name, plugin["sha256"]) for version in revoked):
+            problems.append(f"{name}: this version is in revoked.toml, so list another or none")
+            continue
         plugin = {key: value for key, value in plugin.items() if key not in ("launcher", "downloads")}
         plugins.append(plugin | ({"launcher": oldest[name]} if name in oldest else {}))
     if problems:
         raise Problem("\n".join(problems))
     dist.mkdir(parents=True, exist_ok=True)
-    (dist / "index.json").write_text(json.dumps({"version": 1, "plugins": plugins}, indent=2, ensure_ascii=False) + "\n")
+    index = {"version": 1, "plugins": plugins, "revoked": revoked}
+    (dist / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
     return plugins
 
 
