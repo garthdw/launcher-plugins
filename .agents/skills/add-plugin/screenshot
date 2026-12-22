@@ -110,6 +110,8 @@ if [ "$query" = --settings ]; then
     osascript - "$process" "$title" "$height" <<'EOF' >/dev/null
 on run {settingsID, pluginTitle, windowHeight}
     tell application "System Events" to tell (first process whose unix id is (settingsID as integer))
+        -- macOS doesn't always let a new app take focus, and without it switches that are on look off.
+        set frontmost to true
         set size of window 1 to {760, windowHeight as integer}
         tell last row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1
             -- The only plugin installed, unless Launcher refused its manifest.
