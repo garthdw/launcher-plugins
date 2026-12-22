@@ -376,23 +376,30 @@ def history_item(entry):
     }
 
 
+def now():
+    return datetime.now().astimezone()
+
+
 def history_entry(data):
-    return {**data, "saved_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    stamp = now().isoformat(timespec="seconds")
+    return {**data, "saved_at": stamp, "checked_at": stamp}
 
 
 def needs_refresh(entry):
-    age = datetime.now().astimezone() - datetime.fromisoformat(entry["saved_at"])
+    age = now() - datetime.fromisoformat(entry["checked_at"])
     return not entry["shipment"]["delivered_at"] and age > REFRESH_AFTER
 
 
 def refresh_entry(entry):
     courier = COURIERS[entry["courier"]]
+    # A courier that didn't answer, or no longer knows the shipment, isn't asked again straight away either.
+    unchanged = {**entry, "checked_at": now().isoformat(timespec="seconds")}
     try:
         shipments = fetch(courier, entry["reference"], REFRESH_TIMEOUT)
         found = [shipment_data(courier, entry["reference"], shipment) for shipment in shipments]
-        return next((history_entry(data) for data in found if entry_key(data) == entry_key(entry)), entry)
+        return next((history_entry(data) for data in found if entry_key(data) == entry_key(entry)), unchanged)
     except (OSError, ValueError):
-        return entry
+        return unchanged
 
 
 def refresh_history(entries, pending):
