@@ -5,7 +5,7 @@ import os
 import re
 import sys
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -231,10 +231,7 @@ def save_history(entries):
             handle.write("\n")
         os.replace(tmp_path, HISTORY_PATH)
     except OSError:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
+        Path(tmp_path).unlink(missing_ok=True)
         raise
 
 
@@ -249,7 +246,10 @@ def humanise(status):
 def local_time(stamp, fmt="%a %d %b %H:%M"):
     if not stamp:
         return ""
-    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime(fmt)
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime(fmt)
+    except ValueError:
+        return stamp
 
 
 def estimate(shipment):
@@ -267,30 +267,34 @@ def event_line(event):
     )
 
 
-def shipment_data(courier, reference, shipment):
-    status = humanise(shipment.status)
-    delivered = local_time(shipment.delivered_at)
+def eta(shipment):
+    if shipment.delivered_at:
+        return f"Delivered {local_time(shipment.delivered_at)}"
     due = estimate(shipment)
-    eta = f"Delivered {delivered}" if delivered else (f"Due {due}" if due else "")
-    events = sorted(shipment.events, key=lambda event: event.at or "", reverse=True)
-    summary = [
+    return f"Due {due}" if due else ""
+
+
+def summary(courier, shipment):
+    when = eta(shipment)
+    lines = [
         f"**Courier:** {courier.name}" + (f" ({shipment.carrier})" if shipment.carrier else ""),
-        f"**Status:** {status}",
-        f"**{eta}**" if eta else "",
+        f"**Status:** {humanise(shipment.status)}",
+        f"**{when}**" if when else "",
         f"**Route:** {shipment.route}" if shipment.route else "",
         f"**Parcels:** {shipment.parcels}" if shipment.parcels else "",
     ]
-    return {
-        "courier": courier.key,
-        "reference": reference,
-        "status": status,
-        "delivered": bool(delivered),
-        "eta": eta,
-        "route": shipment.route,
-        # Markdown's hard line breaks, since it draws a bare newline as a space.
-        "summary": "\\\n".join(filter(None, summary)),
-        "history": "\n".join(map(event_line, events)),
-    }
+    # Markdown's hard line breaks, since it draws a bare newline as a space.
+    return "\\\n".join(filter(None, lines))
+
+
+def shipment_data(courier, reference, shipment):
+    """What a row sends back to save it, and the history file keeps; `load_shipment` reads it."""
+    return {"courier": courier.key, "reference": reference, "shipment": asdict(shipment)}
+
+
+def load_shipment(data):
+    fields = data["shipment"]
+    return Shipment(**{**fields, "events": [Event(**event) for event in fields["events"]]})
 
 
 def remove_action(reference):
@@ -305,23 +309,47 @@ def markdown_panel(title, text):
     return {"title": title, "format": "markdown", "text": text}
 
 
+def shipment_row(data):
+    """What a shipment's row shows, whether just looked up or saved."""
+    courier = COURIERS[data["courier"]]
+    shipment = load_shipment(data)
+    updated = f"Updated {local_time(data['saved_at'])}" if "saved_at" in data else ""
+    events = sorted(shipment.events, key=lambda event: event.at or "", reverse=True)
+    return {
+        "title": f"{data['reference']} · {humanise(shipment.status)}",
+        "subtitle": " · ".join(filter(None, [courier.name, eta(shipment), shipment.route, updated])),
+        "detail": [
+            markdown_panel("Shipment", summary(courier, shipment)),
+            markdown_panel("History", "\n".join(map(event_line, events)) or "No events yet."),
+        ],
+    }
+
+
 def shipment_item(data, saved):
     reference = data["reference"]
-    courier = COURIERS[data["courier"]]
-    url = courier.track_url(reference)
+    url = COURIERS[data["courier"]].track_url(reference)
     history_action = remove_action(reference) if entry_key(data) in saved else {"invoke": "save", "title": "Save to history"}
     return {
-        "title": f"{reference} · {data['status']}",
-        "subtitle": " · ".join(filter(None, [courier.name, data["eta"], data["route"]])),
+        **shipment_row(data),
         "icon": "search",
         "relevance": 95,
         "action": {"open_url": url},
         "actions": [{"copy": reference}, {"copy": url}, history_action],
         "data": data,
-        "detail": [
-            markdown_panel("Shipment", data["summary"]),
-            markdown_panel("History", data["history"] or "No events yet."),
-        ],
+    }
+
+
+def history_item(entry, relevance):
+    reference = entry["reference"]
+    courier = COURIERS[entry["courier"]]
+    url = courier.track_url(reference)
+    return {
+        **shipment_row(entry),
+        "icon": "clock",
+        "relevance": relevance,
+        "action": {"fill": courier.query(reference)},
+        "actions": [{"open_url": url}, {"copy": reference}, {"copy": url}, remove_action(reference)],
+        "data": {"courier": courier.key, "reference": reference},
     }
 
 
@@ -339,7 +367,7 @@ def refresh_entry(entry):
 
 
 def refresh_history(entries):
-    pending = [entry for entry in entries if not entry.get("delivered")]
+    pending = [entry for entry in entries if not entry["shipment"]["delivered_at"]]
     if not pending:
         return entries
     refreshed = {entry_key(entry): entry for entry in map_concurrently(refresh_entry, pending)}
@@ -361,26 +389,7 @@ def refresh_history(entries):
 def history_items(entries):
     if not entries:
         return [{"title": "No saved shipments yet", "subtitle": "Look up a reference and press ⌘K to save it", "icon": "clock", "action": "nothing"}]
-    items = []
-    for index, entry in enumerate(entries):
-        reference = entry["reference"]
-        courier = COURIERS[entry["courier"]]
-        url = courier.track_url(reference)
-        subtitle = [courier.name, entry["eta"], entry["route"], f"Updated {local_time(entry['saved_at'])}"]
-        detail = [markdown_panel("Shipment (saved)", entry["summary"])]
-        if entry["history"]:
-            detail.append(markdown_panel("History", entry["history"]))
-        items.append({
-            "title": f"{reference} · {entry['status']}",
-            "subtitle": " · ".join(filter(None, subtitle)),
-            "icon": "clock",
-            "relevance": max(50, 90 - index),
-            "action": {"fill": courier.query(reference)},
-            "actions": [{"open_url": url}, {"copy": reference}, {"copy": url}, remove_action(reference)],
-            "data": {"courier": courier.key, "reference": reference},
-            "detail": detail,
-        })
-    return items
+    return [history_item(entry, max(50, 90 - index)) for index, entry in enumerate(entries)]
 
 
 def handle_invoke(request):
@@ -415,12 +424,11 @@ def look_up(couriers, reference):
 
 
 def likely_couriers(reference, wordlike=False):
-    return [
-        courier
-        for courier in COURIERS.values()
-        if (courier.reference and courier.reference.fullmatch(reference))
-        or (wordlike and courier.wordlike_reference and courier.wordlike_reference.fullmatch(reference))
-    ]
+    def fits(courier):
+        shapes = [courier.reference, wordlike and courier.wordlike_reference]
+        return any(shape and shape.fullmatch(reference) for shape in shapes)
+
+    return list(filter(fits, COURIERS.values()))
 
 
 def found_items(found):
