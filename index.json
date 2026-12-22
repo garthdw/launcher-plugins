@@ -15,6 +15,21 @@
       "downloads": 1
     },
     {
+      "name": "parcels",
+      "title": "Parcels",
+      "description": "Tracks parcels sent with South African couriers.\n- `track ` lists saved shipments, refreshing any not yet delivered at most every 5 minutes; press ↵ to look one up.\n- `track <reference>` asks the courier its format suggests, then the rest of The Courier Guy, Fastway and Bob Go.\n- `track <courier> <reference>` asks one courier: `tcg`, `fastway`, `bobgo`, `parcelninja`, `ie` (Internet Express), `citi` (Citi-Sprint), `courierit`, `mte` (MTE Xpress), `klm` (KLM Express Logistics) or `urgentgo`.\n- Typing or pasting a Courier Guy reference such as `T000012345678`, a Fastway one such as `BR0012345678`, a Bob Go one such as `UAABC123` or a Parcelninja one such as `PNJ12345678` looks it up too. Six-character Courier Guy references need `track `.\n- Use ⌘K to save a shipment to history or remove a saved one.\n",
+      "requires": [
+        "python3"
+      ],
+      "permissions": [],
+      "source": "https://github.com/garthdw/launcher-plugins/tree/17b2466c66627d42a9a8ebdaf4f9773b9ad19047/plugins/parcels",
+      "archive": "https://github.com/garthdw/launcher-plugins/releases/download/parcels-6180a21f41f733c9/parcels-6180a21f41f733c9.tar.gz",
+      "sha256": "6180a21f41f733c91512a2c52feb38bf751961852b76cd5d81e5f17c46757530",
+      "added": "2026-12-22T09:34:30Z",
+      "modified": "2026-12-22T09:34:30Z",
+      "downloads": 0
+    },
+    {
       "name": "ping",
       "title": "Ping",
       "description": "Pings a host, showing each reply in the detail as it arrives.",
