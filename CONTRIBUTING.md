@@ -24,17 +24,15 @@ If the plugin needs a later Launcher than others do, add the version to `launche
 
 When a plugin has a good reason for something the scan refuses, say so in the pull request and add it to `exceptions.toml`.
 
-To run them, install [ShellCheck](https://www.shellcheck.net) and Rust, commit your change, and run:
+To run them, install [ShellCheck](https://www.shellcheck.net), [uv](https://docs.astral.sh/uv/) and Rust, commit your change, and run:
 
 ```sh
 cargo build --locked --manifest-path installer/Cargo.toml
-python3 registry.py check installer/target/debug/installer
-python3 -m venv .venv
-.venv/bin/pip install --require-hashes -r requirements.txt
-.venv/bin/python scan.py origin/main
+uv run registry.py check installer/target/debug/installer
+uv run scan.py origin/main
 ```
 
-When you change the Python here or `rules.yml`, run `.venv/bin/python -m unittest` too. To update the scanning tools, run `uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes --upgrade -o requirements.txt`.
+When you change the Python here or `rules.yml`, run `uv run -m unittest` too.
 
 ## What a review checks
 

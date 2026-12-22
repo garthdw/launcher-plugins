@@ -1,0 +1,13 @@
+[project]
+name = "launcher-plugins"
+version = "0"
+requires-python = ">=3.12"
+
+# What `scan.py` runs. `registry.py` needs only Python, so publishing installs nothing.
+[dependency-groups]
+dev = ["bandit", "semgrep", "zizmor"]
+
+[tool.uv]
+package = false
+# Building a package would run its code.
+no-build = true

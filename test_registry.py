@@ -1,4 +1,4 @@
-"""Runs with `python3 -m unittest`, once `installer/` is built. Uses no network."""
+"""Runs with `uv run -m unittest`, once `installer/` is built. Uses no network."""
 
 import contextlib
 import io

@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
 """Scans every plugin for risky code, and reports in Markdown what it finds and what's new since BASE.
 
 scan.py BASE
 
-Needs the tools in `requirements.txt`, beside the Python that runs it. Finds careless code and plain
+Run it with `uv run`, which installs the tools it needs. Finds careless code and plain
 abuse: someone hiding what a script does can get past it, so it doesn't stand in for a review.
 """
 

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Checks, builds and publishes the registry. Needs git, and an installer built from `installer/`.
 
 registry.py check INSTALLER                 checks every plugin, and installs each as Launcher does

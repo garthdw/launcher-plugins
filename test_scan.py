@@ -1,5 +1,3 @@
-"""Runs with the other tests, once the tools in `requirements.txt` are installed."""
-
 import unittest
 
 import registry
