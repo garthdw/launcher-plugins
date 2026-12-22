@@ -40,7 +40,7 @@ jobs:
               echo "That can be fine. Check that each call sends data only where the plugin's description says, and only what it needs. The addresses include any it only opens in the browser. The scan can miss calls."
               echo
               # The pull request controls this text. Indented, plain ASCII can't end the code block, and GitHub refuses over 65,536 characters.
-              LC_ALL=C tr -cd '\n -~' < "$calls" | head -c 40000 | sed 's/^/    /'
+              LC_ALL=C tr -cd '\t\n -~' < "$calls" | head -c 40000 | sed 's/^/    /'
             } > "$RUNNER_TEMP/comment.md"
             gh pr comment "$number" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
           elif [ "$(gh pr view "$number" --json comments --jq 'any(.comments[]; .viewerDidAuthor)')" = true ]; then

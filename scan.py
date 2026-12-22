@@ -25,7 +25,8 @@ RULES = [str(registry.ROOT / "rules.yml"), "p/default", "p/command-injection", "
 # Every fetch in Python, which `uses-network` reports without failing.
 SKIPPED_RULE = "python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected"
 SKIPPED_TEST = "B310"
-ADDRESS = re.compile(r"""https?://[^\s"'`<>)\\]+""")
+# Not the ones that XML, such as an SVG, names its formats with.
+ADDRESS = re.compile(r"""https?://(?!www\.w3\.org/)[^\s"'`<>)\\]+""")
 INTERPRETERS = {"python": ".py", "node": ".js", "ruby": ".rb", "php": ".php"}
 # Anything else is read as shell, so a script can't avoid the shell rules by its name.
 KNOWN_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".php", ".swift", ".toml", ".json", ".yml", ".yaml", ".svg", ".md", ".txt"}
@@ -52,6 +53,10 @@ def run(tool, *arguments, folder):
     return json.loads(done.stdout)
 
 
+def texts(files):
+    return {path: contents.decode(errors="replace") for path, (_, contents) in files.items() if not registry.is_png(contents)}
+
+
 def find(plugins, rules):
     """What the tools find in the files of `plugins`, by key: (rule, path, line, message, whether it fails)."""
     found = {key: [] for key in plugins}
@@ -61,10 +66,7 @@ def find(plugins, rules):
         # or as a plugin's own .semgrepignore says.
         placed = {}
         for key, files in plugins.items():
-            for path, (_, contents) in files.items():
-                if registry.is_png(contents):
-                    continue
-                text = contents.decode(errors="replace")
+            for path, text in texts(files).items():
                 name = f"{len(placed)}{suffix(path, text)}"
                 (folder / name).write_text(text)
                 placed[name] = (key, path)
@@ -101,21 +103,16 @@ def find(plugins, rules):
     return {key: sorted(set(findings)) for key, findings in found.items()}
 
 
-def printable(line):
-    return line if line.isprintable() else ascii(line)[1:-1]
-
-
 def network_use(name, files, findings, new):
     """The lines of a plugin that use the network, then every address in its files."""
-    texts = {path: contents.decode(errors="replace") for path, (_, contents) in files.items() if not registry.is_png(contents)}
+    contents = texts(files)
     calls = [
-        f"{new}{name}/{path}:{line}: {texts[path].split('\n')[line - 1].strip()[:200]}"
+        f"{new}{name}/{path}:{line}: {contents[path].split('\n')[line - 1].strip()[:200]}"
         for rule, path, line, *_ in findings if rule == "uses-network"
     ]
     if not calls:
         return []
-    # Every SVG names its format with an address.
-    addresses = [address for path, text in texts.items() if not path.endswith(".svg") for address in ADDRESS.findall(text)]
+    addresses = [address for text in contents.values() for address in ADDRESS.findall(text)]
     return calls + [f"{name} has the address {address[:200]}" for address in dict.fromkeys(addresses)]
 
 
@@ -124,10 +121,10 @@ def scan(base, network=None, rules=RULES):
     exceptions = tomllib.loads((registry.ROOT / "exceptions.toml").read_text())
     if unknown := exceptions.keys() - after.keys():
         raise Problem(f"exceptions.toml: there's no plugin {', '.join(sorted(unknown))}")
-    changed = [name for name, source in after.items() if name in before and before[name] != source]
+    changed = {name for name, source in after.items() if before.get(name) != source}
     found = find(
         {("after", name): registry.read(source) for name, source in after.items()}
-        | {("before", name): registry.read(before[name]) for name in changed},
+        | {("before", name): registry.read(before[name]) for name in changed & before.keys()},
         rules,
     )
     lines, failed, used = [], [], []
@@ -136,16 +133,16 @@ def scan(base, network=None, rules=RULES):
         for rule, path, line, message, fails in found["after", name]:
             reason = exceptions.get(name, {}).get(rule)
             state = "accepted" if reason else "FAILS" if fails else "note"
-            new = "new " if name not in before or name in changed and rule not in old else ""
+            new = "new " if name in changed and rule not in old else ""
             lines.append(f"{new}{state}: {name}/{path}:{line} {rule}: {' '.join((reason or message).split())}")
             if state == "FAILS":
                 failed.append(name)
-        if name not in before or name in changed:
+        if name in changed:
             used += network_use(name, registry.read(source), found["after", name], "" if "uses-network" in old else "new ")
     if network:
-        Path(network).write_text("".join(f"{printable(line)}\n" for line in used))
+        Path(network).write_text("".join(f"{registry.printable(line)}\n" for line in used))
     print("## Scan\n")
-    print(registry.fenced("\n".join(map(printable, lines)) or "Nothing found."))
+    print(registry.fenced("\n".join(map(registry.printable, lines)) or "Nothing found."))
     if failed:
         raise Problem(f"the scan found risky code in {', '.join(dict.fromkeys(failed))}: see the job's summary")
 
