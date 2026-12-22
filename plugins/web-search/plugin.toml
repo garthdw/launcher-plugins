@@ -1,0 +1,10 @@
+name = "web-search"
+title = "Web Search"
+description = "Searches DuckDuckGo for what nothing else answers. List it in config.toml as fallbacks = [\"web-search.duckduckgo\"]."
+exec = "web-search.sh"
+requires = ["jq"]
+
+[[fallback]]
+id = "duckduckgo"
+title = "Search DuckDuckGo for {query}"
+icon = "search"

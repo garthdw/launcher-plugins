@@ -1,0 +1,15 @@
+name = "snippets"
+title = "Snippets"
+description = "Pastes text you type often, and today's date."
+exec = "snippets.sh"
+permissions = ["paste"]
+
+[[command]]
+id = "shrug"
+title = "Shrug"
+paste = "¯\\_(ツ)_/¯"
+
+[[prefix]]
+id = "today"
+prefix = "today"
+title = "Today's date"

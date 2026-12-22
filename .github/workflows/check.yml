@@ -1,0 +1,28 @@
+name: check
+
+# Not pull_request_target, which would give a fork's code this repository's token.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A pull request's checkout is its merge into the base branch.
+      - name: Show what changed in plugins kept elsewhere
+        run: python3 registry.py diff 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+
+      - run: cargo build --locked --manifest-path installer/Cargo.toml
+
+      - run: python3 -m unittest
+
+      - run: python3 registry.py check installer/target/debug/installer

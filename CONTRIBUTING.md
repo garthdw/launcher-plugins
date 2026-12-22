@@ -1,0 +1,47 @@
+# Contribute a plugin
+
+First [write the plugin](https://github.com/garthdw/launcher/blob/main/docs/external-plugins/write-a-plugin.md) and use it from `~/.config/launcher/plugins/`. Then open a pull request with one plugin in it, in one of two ways:
+
+- **Kept here:** add its folder as `plugins/<name>/`. You license it as this repository is.
+- **Kept in your repository:** add `external/<name>.toml`, naming the commit to list:
+
+  ```toml
+  repo = "https://github.com/you/your-plugin"
+  commit = "0123456789abcdef0123456789abcdef01234567"
+  path = "plugin"  # The folder that holds plugin.toml. Leave it out for the repository's root.
+  ```
+
+`<name>` is the `name` in `plugin.toml`. To update a plugin, change its folder or its `commit`. Every version is reviewed.
+
+If the plugin needs a later Launcher than others do, add the version to `launcher.toml`.
+
+## What the checks need
+
+- Scripts only: every file is text, or a PNG. No links or submodules, and 4 MB at most.
+- ShellCheck passes on shell scripts.
+- Launcher installs the plugin.
+
+To run them, install [ShellCheck](https://www.shellcheck.net) and Rust, commit your change, and run:
+
+```sh
+cargo build --locked --manifest-path installer/Cargo.toml
+python3 registry.py check installer/target/debug/installer
+```
+
+Run `python3 -m unittest` too when you change `registry.py`.
+
+## What a review checks
+
+The reviewer reads every line that changed. For a plugin kept elsewhere, the check's summary shows them.
+
+- It does what its title and description say, and nothing they leave out.
+- It downloads no code to run, and doesn't update itself.
+- It sends data only where its description says, and only what that needs.
+- What the user types reaches commands as arguments or data, never as code: no `eval`, and no building of shell or AppleScript text.
+- It reads no secrets, such as keychain items, SSH keys, tokens or browser data, unless its description says so.
+- It writes only to `context.data_directory`, or where its description says.
+- It asks first (`confirm`) before it deletes anything.
+- `requires` lists every program it needs that macOS doesn't come with, and `permissions` only what it uses.
+- Nothing is minified, encoded or generated without its source.
+- The name and title don't pass it off as another plugin, product or author.
+- For a plugin kept elsewhere, the commit is on a branch of the author's repository. GitHub shows a warning on the commit's page when it's only in a fork.

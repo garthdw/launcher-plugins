@@ -1,0 +1,26 @@
+name = "repos"
+title = "Repositories"
+description = "Opens a repository by name, on the site and in the organisation set under [plugins.repos] in config.toml."
+icon = { image = "icon.svg", template = true }
+exec = "repos.sh"
+requires = ["jq"]
+
+[[prefix]]
+id = "open"
+prefix = "repo "
+title = "Open repository {arg}"
+
+[[setting]]
+key = "org"
+title = "Organisation"
+description = "Whose repositories `repo <name>` opens, such as rust-lang."
+type = "string"
+default = "rust-lang"
+
+[[setting]]
+key = "site"
+title = "Site"
+description = "Where the repositories are."
+type = "choice"
+default = "github"
+choices = ["github", "gitlab", "codeberg"]

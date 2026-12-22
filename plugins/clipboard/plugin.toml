@@ -1,0 +1,10 @@
+name = "clipboard"
+title = "Clipboard"
+description = "Clears the clipboard, asking first."
+exec = "clipboard.sh"
+
+[[command]]
+id = "clear"
+title = "Clear Clipboard"
+invoke = "clear"
+confirm = "Clear the clipboard for good?"

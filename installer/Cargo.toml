@@ -1,0 +1,9 @@
+[package]
+name = "installer"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+launcher-marketplace = { git = "https://github.com/garthdw/launcher", rev = "396904defa5e07c51504b894b8255bf4144b7afe" }

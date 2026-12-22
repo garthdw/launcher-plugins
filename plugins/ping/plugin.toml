@@ -1,0 +1,13 @@
+name = "ping"
+title = "Ping"
+description = "Pings a host, showing each reply in the detail as it arrives."
+exec = "ping.sh"
+requires = ["jq"]
+
+[[prefix]]
+id = "ping"
+prefix = "ping "
+title = "Ping {arg}"
+subtitle = "Five pings, a second apart"
+icon = "clock"
+busy = "Pinging…"

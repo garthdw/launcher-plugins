@@ -1,0 +1,3 @@
+# The oldest Launcher that a plugin works with, for one that needs a later version than the first with
+# the marketplace, such as:
+# my-plugin = "0.3.0"
