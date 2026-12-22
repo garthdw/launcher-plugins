@@ -21,12 +21,12 @@ Commit, since the checks read commits, then run the three commands under "What t
 
 ## Take screenshots
 
-`screenshot`, beside this file, runs a second Launcher on temporary settings with only this plugin, and saves just its window. It needs a checkout of [Launcher](https://github.com/garthdw/launcher) beside this repository, or at `$LAUNCHER_REPO`, built with its `scripts/bundle`. Its comment lists the options. Each run takes the keyboard for a few seconds, so tell the user before starting.
+`scripts/screenshot` runs a second Launcher on temporary settings with only this plugin, and saves just its window. It needs a checkout of [Launcher](https://github.com/garthdw/launcher) beside this repository, or at `$LAUNCHER_REPO`, built with its `scripts/bundle`. Its comment lists the options. Each run takes the keyboard for a few seconds, so tell the user before starting.
 
 ```sh
-.agents/skills/add-plugin/screenshot plugins/repos "$scratchpad/open.png" 'repo cargo'
-.agents/skills/add-plugin/screenshot plugins/repos "$scratchpad/settings.png" --settings
-.agents/skills/add-plugin/screenshot --data "$scratchpad/data" plugins/NAME "$scratchpad/detail.png" 'QUERY' right right
+scripts/screenshot plugins/repos "$scratchpad/open.png" 'repo cargo'
+scripts/screenshot plugins/repos "$scratchpad/settings.png" --settings
+scripts/screenshot --data "$scratchpad/data" plugins/NAME "$scratchpad/detail.png" 'QUERY' right right
 ```
 
 Take:

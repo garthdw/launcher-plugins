@@ -1,8 +1,8 @@
 #!/bin/sh
 # Saves a PNG of a plugin in Launcher's panel, or of its page in the settings window:
 #
-#   screenshot [OPTION...] PLUGIN_FOLDER FILE.png QUERY [KEY...]
-#   screenshot [OPTION...] PLUGIN_FOLDER FILE.png --settings
+#   scripts/screenshot [OPTION...] PLUGIN_FOLDER FILE.png QUERY [KEY...]
+#   scripts/screenshot [OPTION...] PLUGIN_FOLDER FILE.png --settings
 #
 #   --data FOLDER   what the plugin's data folder starts with, such as made-up history
 #   --config FILE   lines for config.toml, such as `fallbacks` or the plugin's settings
@@ -17,15 +17,11 @@
 # checkout of Launcher built with its scripts/bundle: $LAUNCHER_REPO, or `launcher` beside this one.
 set -eu
 
-fail() {
-    echo "screenshot: $1" >&2
-    exit 1
-}
+# shellcheck source-path=SCRIPTDIR source=sandbox.sh
+. "$(dirname "$0")/sandbox.sh"
 
-root=$(cd "$(dirname "$0")/../../.." && pwd)
-launcher=${LAUNCHER_REPO:-$root/../launcher}
 app=$launcher/target/release/Launcher.app/Contents
-data='' config='' answer_seconds=2 height=520
+answer_seconds=2 height=520
 while :; do
     case ${1-} in
         --data) data=$2 ;;
@@ -36,41 +32,12 @@ while :; do
     esac
     shift 2
 done
-[ $# -ge 3 ] || fail "usage: screenshot [--data FOLDER] [--config FILE] [--wait SECONDS] [--height POINTS] PLUGIN_FOLDER FILE.png (QUERY [KEY...] | --settings)"
+[ $# -ge 3 ] || fail "usage: scripts/screenshot [--data FOLDER] [--config FILE] [--wait SECONDS] [--height POINTS] PLUGIN_FOLDER FILE.png (QUERY [KEY...] | --settings)"
 plugin=$1 file=$2 query=$3
 shift 3
 [ -x "$app/MacOS/Launcher" ] || fail "$app isn't there: run scripts/bundle in a checkout of Launcher"
-manifest_value() {
-    uv run --quiet --project "$root" python -c 'import sys, tomllib
-manifest = tomllib.load(open(sys.argv[1], "rb"))
-print(manifest.get(sys.argv[2], manifest["name"]))' "$plugin/plugin.toml" "$1"
-}
-name=$(manifest_value name)
+make_sandbox "$plugin"
 title=$(manifest_value title)
-
-work=$(mktemp -d)
-process='' backdrop=''
-finish() {
-    for started in $process $backdrop; do
-        kill "$started" 2>/dev/null || true
-        # Collects it here, so the shell doesn't report that it was killed.
-        wait "$started" 2>/dev/null || true
-    done
-    rm -rf "$work"
-}
-trap finish EXIT
-
-mkdir -p "$work/plugins" "$work/data/$name"
-cp -R "$plugin" "$work/plugins/$name"
-[ -z "$data" ] || cp -R "$data/." "$work/data/$name"
-{
-    # Hotkeys the user's own copy doesn't hold.
-    echo 'hotkey = "ctrl+alt+shift+cmd+space"'
-    [ -z "$config" ] || cat "$config"
-    # Their rows would crowd out the plugin's, and name the user's apps.
-    printf '\n[%s]\nenabled = false\n' window plugins.apps plugins.system_settings
-} >"$work/config.toml"
-export LAUNCHER_CONFIG_DIR="$work"
 
 window_of_process() {
     osascript -l JavaScript - "$process" <<'EOF'
