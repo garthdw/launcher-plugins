@@ -1,0 +1,44 @@
+#!/bin/sh
+# Opens a second Launcher with only one plugin, to try it by hand:
+#
+#   scripts/try [OPTION...] PLUGIN_FOLDER [QUERY]
+#
+#   --data FOLDER   what the plugin's data folder starts with
+#   --config FILE   lines for config.toml, such as `fallbacks` or the plugin's settings
+#
+# ⌥⇧Space opens its panel again, ⌘R loads your changes to the plugin, and Ctrl-C here quits it. Its
+# settings and what the plugin saves are temporary, and your own Launcher keeps running beside it.
+#
+# Uses the Launcher built in a checkout, $LAUNCHER_REPO or `launcher` beside this one, or else the
+# one installed.
+set -eu
+# shellcheck source-path=SCRIPTDIR source=sandbox.sh
+. "$(dirname "$0")/sandbox.sh"
+
+while :; do
+    case ${1-} in
+        --data) data=${2-} ;;
+        --config) config=${2-} ;;
+        *) break ;;
+    esac
+    shift 2
+done
+case $# in
+    1 | 2) ;;
+    *) fail "usage: scripts/try [--data FOLDER] [--config FILE] PLUGIN_FOLDER [QUERY]" ;;
+esac
+for app in "$launcher/target/release" "$HOME/Applications" /Applications ''; do
+    [ ! -x "$app/Launcher.app/Contents/MacOS/Launcher" ] || break
+done
+[ -n "$app" ] || fail "there's no Launcher: install it, or run scripts/bundle in a checkout of it"
+
+# Shows in reach of the mouse that this copy is running.
+# shellcheck disable=SC2034
+menu_bar=true
+make_sandbox "$1"
+echo "Trying $name in $app/Launcher.app"
+echo "⌥⇧Space opens the panel, ⌘R loads your changes, Ctrl-C here quits."
+echo "Its data, until you quit: $work/data/$name"
+LAUNCHER_OPEN=${2-} "$app/Launcher.app/Contents/MacOS/Launcher" &
+process=$!
+wait "$process"
