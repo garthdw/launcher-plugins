@@ -15,6 +15,8 @@ First [write the plugin](https://github.com/garthdw/launcher/blob/main/docs/exte
 
 If the plugin needs a later Launcher than others do, add the version to `launcher.toml`.
 
+Attach screenshots to the pull request, not the plugin's folder: what the plugin does in the panel, and its page in the settings window. Use made-up data, since the pull request is public. `.agents/skills/add-plugin/screenshot` takes them with only your plugin installed, and coding agents can follow the `add-plugin` skill beside it.
+
 ## What the checks need
 
 - Scripts only: every file is text, or a PNG. No links or submodules, and 4 MB at most.
