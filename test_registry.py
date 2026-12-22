@@ -46,7 +46,7 @@ class RegistryCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.registry = Repository(self.folder / "registry")
-        self.registry.commit({"launcher.toml": "", "plugins/one/plugin.toml": MANIFEST.format("one"), "plugins/one/run.sh": SCRIPT})
+        self.registry.commit({"launcher.toml": "", "revoked.toml": "", "plugins/one/plugin.toml": MANIFEST.format("one"), "plugins/one/run.sh": SCRIPT})
         self.author = Repository(self.folder / "github/author/two")
         for patch in (
             mock.patch.object(registry, "ROOT", self.registry.folder),
@@ -147,6 +147,17 @@ class RegistryTest(RegistryCase):
         self.assertEqual(second[1], first[1] | {"launcher": "0.3.0"})
         self.assertNotEqual(second[0]["archive"], first[0]["archive"])
         self.assertEqual(len(list((self.folder / "second").glob("*/*.tar.gz"))), 1)
+
+    def test_a_revoked_version_is_in_the_index_and_cant_be_listed(self):
+        write = lambda **given: {"revoked.toml": "[[revoked]]\n" + "".join(f"{key} = {json.dumps(value)}\n" for key, value in given.items())}
+        gone = {"name": "one", "sha256": "0" * 64, "reason": "it sent your files away"}
+        self.registry.commit(write(**gone))
+        [plugin] = registry.build(INSTALLER, self.folder / "dist")
+        self.assertEqual(json.loads((self.folder / "dist/index.json").read_text())["revoked"], [gone])
+        self.refused("list another or none", write(**gone | {"sha256": plugin["sha256"]}))
+        self.refused("wrong `sha256`", write(**gone | {"sha256": "0" * 16}))
+        self.refused("wrong `reason`", write(**gone | {"reason": "a\x1b[2K"}))
+        self.refused("nothing else", write(name="one"))
 
     def test_a_plugin_is_dated_by_when_its_changes_reached_the_registry(self):
         day = "2030-01-0{}T00:00:00Z".format
