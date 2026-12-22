@@ -11,3 +11,5 @@ dev = ["bandit", "semgrep", "zizmor"]
 package = false
 # Building a package would run its code.
 no-build = true
+# Semgrep pins versions with known vulnerabilities. Drop each once Semgrep allows a fixed one.
+override-dependencies = ["mcp>=1.30,<2", "wcmatch>=11.2,<12"]
