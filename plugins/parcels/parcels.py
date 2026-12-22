@@ -375,10 +375,7 @@ def refresh_entry(entry):
         return entry
 
 
-def refresh_history(entries):
-    pending = list(filter(needs_refresh, entries))
-    if not pending:
-        return entries
+def refresh_history(entries, pending):
     refreshed = {entry_key(entry): entry for entry in map_concurrently(refresh_entry, pending)}
 
     def merge(items):
@@ -480,7 +477,8 @@ def handle_reference(query):
     return found_items(found)
 
 
-def handle_track(query):
+def handle_track(query, show_early):
+    """Its items, first passing `show_early` any worth showing while couriers are asked."""
     first, _, rest = query.partition(" ")
     named = COURIERS.get(first.lower())
     reference = (rest if named else query).strip().upper()
@@ -493,7 +491,11 @@ def handle_track(query):
         ]
         if reference and not entries:
             return [{"title": f"No saved shipment matches {reference}", "subtitle": f"Type {min_chars} characters to look it up", "icon": "clock", "action": "nothing"}]
-        return history_items(refresh_history(entries))
+        pending = list(filter(needs_refresh, entries))
+        if pending:
+            show_early(history_items(entries))
+            entries = refresh_history(entries, pending)
+        return history_items(entries)
     if named:
         return lookup_items([[named]], reference)
     likely = likely_couriers(reference, wordlike=True)
@@ -508,14 +510,21 @@ def handle_track(query):
 def main():
     request = json.loads(sys.stdin.readline())
     os.chdir(request["context"]["data_directory"])
-    if request.get("method") == "invoke":
-        reply = handle_invoke(request)
-    else:
-        handle = handle_reference if request.get("contribution") == "reference" else handle_track
-        items = handle(request.get("query", "").strip())
+    query = request.get("query", "").strip()
+
+    def reply(answer):
+        print(json.dumps({"id": request["id"], **answer}), flush=True)
+
+    def show(items, partial=False):
         # The prefix or a reference's format leaves nothing else the query could mean, so System Settings' Trackpad stays below.
-        reply = {"items": [{**item, "relevance": 100} for item in items]}
-    print(json.dumps({"id": request["id"], **reply}))
+        reply({"items": [{**item, "relevance": 100} for item in items], "partial": partial})
+
+    if request.get("method") == "invoke":
+        reply(handle_invoke(request))
+    elif request.get("contribution") == "reference":
+        show(handle_reference(query))
+    else:
+        show(handle_track(query, show_early=lambda items: show(items, partial=True)))
 
 
 if __name__ == "__main__":
