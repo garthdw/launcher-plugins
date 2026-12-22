@@ -1,4 +1,4 @@
-# Versions the registry no longer stands by. Launcher warns whoever has one, and refuses to install it.
+# Versions the registry no longer stands by. Launcher turns it off for whoever has one, and refuses to install it.
 # `sha256` is the version's in index.json, whose history is on the `index` branch. The reason is shown to
 # users, such as:
 # [[revoked]]
