@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Checks, builds and publishes the registry. Needs git, and an installer built from `installer/`.
 
 registry.py check INSTALLER                 checks every plugin, and installs each as Launcher does
@@ -304,6 +303,12 @@ def lines_to_show(file):
     ]
 
 
+def fenced(text, language=""):
+    # Longer than any run of backticks inside, so a plugin's files can't end the block.
+    fence = "`" * (max(map(len, re.findall("`+", text)), default=0) + 3)
+    return f"{fence}{language}\n{text}\n{fence}\n"
+
+
 def diff(base):
     before, after = sources(base), sources("HEAD")
     shown = []
@@ -324,10 +329,8 @@ def diff(base):
                 lines_to_show(was), lines_to_show(now), f"a/{path!a}", f"b/{path!a}", lineterm=""
             )
         text = "\n".join(lines) or "No files changed."
-        # Longer than any run of backticks inside, so a plugin's files can't end the block.
-        fence = "`" * (max(map(len, re.findall("`+", text)), default=0) + 3)
         was = f"[{old.commit[:12]}]({old.page})" if old else "new"
-        shown.append(f"## {name}\n\n{was} → [{source.commit[:12]}]({source.page})\n\n{fence}diff\n{text}\n{fence}\n")
+        shown.append(f"## {name}\n\n{was} → [{source.commit[:12]}]({source.page})\n\n{fenced(text, 'diff')}")
     summary = "\n".join(shown) or "No plugin kept elsewhere changed.\n"
     if len(summary.encode()) > DIFF_LIMIT:
         raise Problem("the difference is too long to show whole: split the change")

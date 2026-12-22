@@ -17,12 +17,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The newest uv whose checksum this commit of the action holds, so updating it updates uv.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+
       # A pull request's checkout is its merge into the base branch.
       - name: Show what changed in plugins kept elsewhere
-        run: python3 registry.py diff 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+        run: uv run --locked registry.py diff 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan the plugins for risky code
+        run: uv run --locked scan.py 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan the workflows
+        run: uv run --locked zizmor --offline .github
 
       - run: cargo build --locked --manifest-path installer/Cargo.toml
 
-      - run: python3 -m unittest
+      - run: uv run --locked -m unittest
 
-      - run: python3 registry.py check installer/target/debug/installer
+      - run: uv run --locked registry.py check installer/target/debug/installer

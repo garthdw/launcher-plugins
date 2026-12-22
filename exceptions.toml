@@ -1,0 +1,3 @@
+# Findings of the scan that a review accepted, by plugin and rule, each with why, such as:
+# [my-plugin]
+# reads-secrets = "Its description says it copies a password from the keychain."

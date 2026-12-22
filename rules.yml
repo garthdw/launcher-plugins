@@ -1,0 +1,35 @@
+# What the public rules miss, which is nearly everything in a shell script.
+rules:
+  - id: runs-text-as-code
+    languages: [bash]
+    severity: ERROR
+    message: Runs text as code. Pass it to a command as an argument, or as data on stdin.
+    pattern-either:
+      - pattern: eval ...
+      - pattern: source <(...)
+      - pattern: . <(...)
+      - patterns:
+          - pattern-either:
+              - pattern: $SHELL ... -c ...
+              - pattern: $RUNNER $SHELL ... -c ...
+              - pattern: ... | $SHELL ...
+              - pattern: ... | $RUNNER $SHELL ...
+              - pattern: $SHELL <(...)
+          - metavariable-regex:
+              metavariable: $SHELL
+              regex: ^(/usr/bin/|/bin/)?(ba|z|da|k)?sh$
+  - id: applescript-from-text
+    languages: [bash]
+    severity: ERROR
+    message: Builds AppleScript from a variable. Read it in the script with `on run argv`.
+    pattern: osascript ... -e "...$X..." ...
+  - id: reads-secrets
+    languages: [regex]
+    severity: ERROR
+    message: Reads secrets, such as the keychain, keys, tokens or browser data.
+    pattern-regex: security["',\s]+(find|dump|export|unlock)-|\.ssh\b|\.aws\b|\.gnupg\b|\.netrc\b|\.kube\b|\.config/gh\b|gh auth token|Library/Keychains|Cookies\b|Login Data\b
+  - id: uses-network
+    languages: [regex]
+    severity: INFO
+    message: Uses the network.
+    pattern-regex: \b(curl|wget|nc|ncat|ssh|scp|rsync|telnet)\s|/dev/tcp/|\burlopen\b|\b(requests|httpx)\.|\bfetch\(|["'](node:)?https?["']|\bURLSession\b|\bNet::HTTP\b

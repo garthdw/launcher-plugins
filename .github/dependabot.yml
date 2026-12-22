@@ -4,7 +4,20 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Time for a release that was tampered with to be found out.
+    cooldown:
+      default-days: 7
   - package-ecosystem: cargo
     directory: /installer
     schedule:
       interval: weekly
+    # Time for a release that was tampered with to be found out.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # Time for a release that was tampered with to be found out.
+    cooldown:
+      default-days: 7
