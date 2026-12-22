@@ -287,7 +287,8 @@ def shipment_data(courier, reference, shipment):
         "delivered": bool(delivered),
         "eta": eta,
         "route": shipment.route,
-        "summary": "\n".join(filter(None, summary)),
+        # Markdown's hard line breaks, since it draws a bare newline as a space.
+        "summary": "\\\n".join(filter(None, summary)),
         "history": "\n".join(map(event_line, events)),
     }
 
