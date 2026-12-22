@@ -20,19 +20,25 @@ If the plugin needs a later Launcher than others do, add the version to `launche
 - Scripts only: every file is text, or a PNG. No links or submodules, and 4 MB at most.
 - ShellCheck passes on shell scripts.
 - Launcher installs the plugin.
+- The scan finds no risky code: text run as code, AppleScript built from variables, or reading secrets. It uses [Semgrep](https://semgrep.dev), with its public rules and those in `rules.yml`, and [Bandit](https://bandit.readthedocs.io) for Python. Comments that turn a rule off, such as `nosemgrep`, do nothing here.
+
+When a plugin has a good reason for something the scan refuses, say so in the pull request and add it to `exceptions.toml`.
 
 To run them, install [ShellCheck](https://www.shellcheck.net) and Rust, commit your change, and run:
 
 ```sh
 cargo build --locked --manifest-path installer/Cargo.toml
 python3 registry.py check installer/target/debug/installer
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.txt
+.venv/bin/python scan.py origin/main
 ```
 
-Run `python3 -m unittest` too when you change `registry.py`.
+When you change the Python here or `rules.yml`, run `.venv/bin/python -m unittest` too. To update the scanning tools, run `uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes --upgrade -o requirements.txt`.
 
 ## What a review checks
 
-The reviewer reads every line that changed. For a plugin kept elsewhere, the check's summary shows them.
+The reviewer reads every line that changed. For a plugin kept elsewhere, the check's summary shows them. The summary also lists what the scan found, and marks what's new in this version, such as a first use of the network. The scan misses code that hides what it does, so a clean one proves nothing.
 
 - It does what its title and description say, and nothing they leave out.
 - It downloads no code to run, and doesn't update itself.

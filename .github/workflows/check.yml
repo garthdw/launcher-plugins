@@ -21,8 +21,22 @@ jobs:
       - name: Show what changed in plugins kept elsewhere
         run: python3 registry.py diff 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Install the scanning tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --require-hashes --only-binary :all: -r requirements.txt
+
+      - name: Scan the plugins for risky code
+        run: |
+          "$RUNNER_TEMP/tools/bin/python" scan.py 'HEAD^1' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan the workflows
+        run: |
+          "$RUNNER_TEMP/tools/bin/zizmor" --offline .github
+
       - run: cargo build --locked --manifest-path installer/Cargo.toml
 
-      - run: python3 -m unittest
+      - run: |
+          "$RUNNER_TEMP/tools/bin/python" -m unittest
 
       - run: python3 registry.py check installer/target/debug/installer

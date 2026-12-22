@@ -38,7 +38,9 @@ class Repository:
         return self.git("rev-parse", "HEAD")
 
 
-class RegistryTest(unittest.TestCase):
+class RegistryCase(unittest.TestCase):
+    """A registry with one plugin, and another plugin in its author's repository."""
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -67,6 +69,8 @@ class RegistryTest(unittest.TestCase):
             function(*arguments)
         return output.getvalue()
 
+
+class RegistryTest(RegistryCase):
     def refused(self, why, files):
         self.registry.commit(files)
         with self.assertRaisesRegex(registry.Problem, why):

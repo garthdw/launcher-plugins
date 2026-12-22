@@ -1,3 +1,4 @@
 /dist
 /installer/target
 __pycache__
+/.venv
