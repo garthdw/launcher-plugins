@@ -77,6 +77,12 @@ class ScanTest(RegistryCase):
         self.assertIn("note: one/run.sh:2 uses-network", report)
         self.assertNotIn("new", report)
 
+    def test_a_method_named_fetch_is_not_the_network(self):
+        self.assertEqual(self.rules_in("run.py", "def fetch(self):\n    return courier.fetch(1)\n"), [])
+        for line in ("await fetch(url)", "window.fetch(url)", "globalThis.fetch(url)"):
+            with self.subTest(line):
+                self.assertIn("uses-network", self.rules_in("run.js", f"{line}\n"))
+
     def test_an_exception_is_shown_with_its_reason(self):
         report = self.scanned({
             "plugins/one/run.sh": '#!/bin/sh\neval "$1"\n', "exceptions.toml": '[one]\nruns-text-as-code = "It must."\n',
