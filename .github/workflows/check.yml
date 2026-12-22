@@ -17,17 +17,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Not through its action, since this repository allows only GitHub's own.
-      - name: Install uv
-        env:
-          VERSION: 0.14.0
-          SHA256: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
-        run: |
-          archive="$RUNNER_TEMP/uv.tar.gz"
-          curl -fsSL "https://github.com/astral-sh/uv/releases/download/$VERSION/uv-x86_64-unknown-linux-gnu.tar.gz" -o "$archive"
-          echo "$SHA256  $archive" | sha256sum --check
-          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 --no-same-owner
-          uv sync --locked
+      # The newest uv whose checksum this commit of the action holds, so updating it updates uv.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
 
       # A pull request's checkout is its merge into the base branch.
       - name: Show what changed in plugins kept elsewhere
