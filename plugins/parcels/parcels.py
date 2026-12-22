@@ -274,7 +274,7 @@ def eta(shipment):
     return f"Due {due}" if due else ""
 
 
-def summary(courier, shipment):
+def summary(courier, shipment, saved_at):
     when = eta(shipment)
     lines = [
         f"**Courier:** {courier.name}" + (f" ({shipment.carrier})" if shipment.carrier else ""),
@@ -282,6 +282,7 @@ def summary(courier, shipment):
         f"**{when}**" if when else "",
         f"**Route:** {shipment.route}" if shipment.route else "",
         f"**Parcels:** {shipment.parcels}" if shipment.parcels else "",
+        f"**Updated:** {local_time(saved_at)}" if saved_at else "",
     ]
     # Markdown's hard line breaks, since it draws a bare newline as a space.
     return "\\\n".join(filter(None, lines))
@@ -313,13 +314,14 @@ def shipment_row(data):
     """What a shipment's row shows, whether just looked up or saved."""
     courier = COURIERS[data["courier"]]
     shipment = load_shipment(data)
-    updated = f"Updated {local_time(data['saved_at'])}" if "saved_at" in data else ""
+    # Launcher cuts off the start of a long subtitle, so the rest is only in the detail.
+    when = local_time(shipment.delivered_at) or eta(shipment)
     events = sorted(shipment.events, key=lambda event: event.at or "", reverse=True)
     return {
         "title": f"{data['reference']} · {humanise(shipment.status)}",
-        "subtitle": " · ".join(filter(None, [courier.name, eta(shipment), shipment.route, updated])),
+        "subtitle": " · ".join(filter(None, [courier.name, when])),
         "detail": [
-            markdown_panel("Shipment", summary(courier, shipment)),
+            markdown_panel("Shipment", summary(courier, shipment, data.get("saved_at"))),
             markdown_panel("History", "\n".join(map(event_line, events)) or "No events yet."),
         ],
     }
@@ -332,21 +334,19 @@ def shipment_item(data, saved):
     return {
         **shipment_row(data),
         "icon": "search",
-        "relevance": 95,
         "action": {"open_url": url},
         "actions": [{"copy": reference}, {"copy": url}, history_action],
         "data": data,
     }
 
 
-def history_item(entry, relevance):
+def history_item(entry):
     reference = entry["reference"]
     courier = COURIERS[entry["courier"]]
     url = courier.track_url(reference)
     return {
         **shipment_row(entry),
         "icon": "clock",
-        "relevance": relevance,
         "action": {"fill": courier.query(reference)},
         "actions": [{"open_url": url}, {"copy": reference}, {"copy": url}, remove_action(reference)],
         "data": {"courier": courier.key, "reference": reference},
@@ -389,7 +389,7 @@ def refresh_history(entries):
 def history_items(entries):
     if not entries:
         return [{"title": "No saved shipments yet", "subtitle": "Look up a reference and press ⌘K to save it", "icon": "clock", "action": "nothing"}]
-    return [history_item(entry, max(50, 90 - index)) for index, entry in enumerate(entries)]
+    return [history_item(entry) for entry in entries]
 
 
 def handle_invoke(request):
@@ -458,10 +458,9 @@ def courier_items(couriers, reference):
             "title": f"Try {courier.name}",
             "subtitle": courier.query(reference),
             "icon": "search",
-            "relevance": 70 - index,
             "action": {"fill": courier.query(reference)},
         }
-        for index, courier in enumerate(couriers)
+        for courier in couriers
     ]
 
 
@@ -500,7 +499,9 @@ def main():
         reply = handle_invoke(request)
     else:
         handle = handle_reference if request.get("contribution") == "reference" else handle_track
-        reply = {"items": handle(request.get("query", "").strip())}
+        items = handle(request.get("query", "").strip())
+        # The prefix or a reference's format leaves nothing else the query could mean, so System Settings' Trackpad stays below.
+        reply = {"items": [{**item, "relevance": 100} for item in items]}
     print(json.dumps({"id": request["id"], **reply}))
 
 
