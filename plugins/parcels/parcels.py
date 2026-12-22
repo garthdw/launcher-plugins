@@ -261,6 +261,20 @@ def save_history(entries):
         raise
 
 
+def update_history(change):
+    """Saves what `change` makes of the entries, and returns it."""
+    import fcntl
+
+    # A refresh and an action on a row run at once, in processes of their own.
+    with open("history.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        entries = load_history()
+        changed = change(entries)
+        if changed != entries:
+            save_history(changed)
+        return changed
+
+
 def entry_key(entry):
     return entry["courier"], entry["reference"], entry["shipment"]["id"]
 
@@ -413,14 +427,10 @@ def refresh_history(entries, pending):
     def merge(items):
         return [refreshed.get(entry_key(item), item) for item in items]
 
-    # Reload so a shipment saved or removed during the lookups isn't undone.
-    current = load_history()
-    updated = merge(current)
-    if updated != current:
-        try:
-            save_history(updated)
-        except OSError:
-            pass
+    try:
+        update_history(merge)
+    except OSError:
+        pass
     return merge(entries)
 
 
@@ -435,15 +445,16 @@ def handle_invoke(request):
     data = request.get("data") or {}
     if not data:
         return {"error": "Missing shipment"}
-    others = [entry for entry in load_history() if entry_key(entry) != entry_key(data)]
+
+    def others(entries):
+        return [entry for entry in entries if entry_key(entry) != entry_key(data)]
 
     if contribution == "save":
-        save_history([history_entry(data), *others])
+        update_history(lambda entries: [history_entry(data), *others(entries)])
         return {"action": "nothing"}
 
     if contribution == "remove":
-        save_history(others)
-        return {"items": history_items(others)}
+        return {"items": history_items(update_history(others))}
 
     return {"error": f"Unknown action: {contribution}"}
 
