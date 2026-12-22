@@ -15,6 +15,8 @@ PREFIX = "track "
 # Parcelninja refuses urllib's default.
 USER_AGENT = "parcel-tracker/1.0"
 MIN_LOOKUP_CHARS = 4
+# The shortest reference of a courier that's asked without being named, so half a courier's name isn't looked up.
+MIN_UNNAMED_LOOKUP_CHARS = 6
 LOOKUP_TIMEOUT = 8
 REFRESH_TIMEOUT = 4
 MAX_WORKERS = 8
@@ -476,11 +478,15 @@ def handle_track(query):
     named = COURIERS.get(first.lower())
     reference = (rest if named else query).strip().upper()
 
-    if len(reference) < MIN_LOOKUP_CHARS:
-        return history_items(refresh_history([
+    min_chars = MIN_LOOKUP_CHARS if named else MIN_UNNAMED_LOOKUP_CHARS
+    if len(reference) < min_chars:
+        entries = [
             entry for entry in load_history()
             if reference in entry["reference"] and (not named or entry["courier"] == named.key)
-        ]))
+        ]
+        if reference and not entries:
+            return [{"title": f"No saved shipment matches {reference}", "subtitle": f"Type {min_chars} characters to look it up", "icon": "clock", "action": "nothing"}]
+        return history_items(refresh_history(entries))
     if named:
         return lookup_items([[named]], reference)
     likely = likely_couriers(reference, wordlike=True)
