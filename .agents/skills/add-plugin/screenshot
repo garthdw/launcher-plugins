@@ -1,0 +1,145 @@
+#!/bin/sh
+# Saves a PNG of a plugin in Launcher's panel, or of its page in the settings window:
+#
+#   screenshot [OPTION...] PLUGIN_FOLDER FILE.png QUERY [KEY...]
+#   screenshot [OPTION...] PLUGIN_FOLDER FILE.png --settings
+#
+#   --data FOLDER   what the plugin's data folder starts with, such as made-up history
+#   --config FILE   lines for config.toml, such as `fallbacks` or the plugin's settings
+#   --wait SECONDS  how long the plugin gets to answer the query (2)
+#   --height POINTS the settings window's height, for a page that doesn't fit (520)
+#
+# The keys are scripts/press's in Launcher's repository, pressed once the plugin has answered. The
+# query starts selected: one `right` puts the caret at its end, a second opens the row's detail.
+#
+# Runs a second Launcher on temporary settings, so the user's own copy, settings and data are left
+# alone. Needs a Mac with its screen unlocked, the Accessibility permission for the terminal, and a
+# checkout of Launcher built with its scripts/bundle: $LAUNCHER_REPO, or `launcher` beside this one.
+set -eu
+
+fail() {
+    echo "screenshot: $1" >&2
+    exit 1
+}
+
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+launcher=${LAUNCHER_REPO:-$root/../launcher}
+app=$launcher/target/release/Launcher.app/Contents
+data='' config='' answer_seconds=2 height=520
+while :; do
+    case ${1-} in
+        --data) data=$2 ;;
+        --config) config=$2 ;;
+        --wait) answer_seconds=$2 ;;
+        --height) height=$2 ;;
+        *) break ;;
+    esac
+    shift 2
+done
+[ $# -ge 3 ] || fail "usage: screenshot [--data FOLDER] [--config FILE] [--wait SECONDS] [--height POINTS] PLUGIN_FOLDER FILE.png (QUERY [KEY...] | --settings)"
+plugin=$1 file=$2 query=$3
+shift 3
+[ -x "$app/MacOS/Launcher" ] || fail "$app isn't there: run scripts/bundle in a checkout of Launcher"
+manifest_value() {
+    uv run --quiet --project "$root" python -c 'import sys, tomllib
+manifest = tomllib.load(open(sys.argv[1], "rb"))
+print(manifest.get(sys.argv[2], manifest["name"]))' "$plugin/plugin.toml" "$1"
+}
+name=$(manifest_value name)
+title=$(manifest_value title)
+
+work=$(mktemp -d)
+process='' backdrop=''
+finish() {
+    for started in $process $backdrop; do
+        kill "$started" 2>/dev/null || true
+        # Collects it here, so the shell doesn't report that it was killed.
+        wait "$started" 2>/dev/null || true
+    done
+    rm -rf "$work"
+}
+trap finish EXIT
+
+mkdir -p "$work/plugins" "$work/data/$name"
+cp -R "$plugin" "$work/plugins/$name"
+[ -z "$data" ] || cp -R "$data/." "$work/data/$name"
+{
+    # Hotkeys the user's own copy doesn't hold.
+    echo 'hotkey = "ctrl+alt+shift+cmd+space"'
+    [ -z "$config" ] || cat "$config"
+    # Their rows would crowd out the plugin's, and name the user's apps.
+    printf '\n[%s]\nenabled = false\n' window plugins.apps plugins.system_settings
+} >"$work/config.toml"
+export LAUNCHER_CONFIG_DIR="$work"
+
+wait_seconds() {
+    osascript -e "delay $1"
+}
+
+window_of_process() {
+    osascript -l JavaScript - "$process" <<'EOF'
+ObjC.import('CoreGraphics')
+function run([process]) {
+    const onScreen = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID)
+    const area = ({ kCGWindowBounds: bounds }) => bounds.Width * bounds.Height
+    const [largest] = ObjC.deepUnwrap(ObjC.castRefToObject(onScreen))
+        .filter(window => window.kCGWindowOwnerPID == process && window.kCGWindowBounds.Height > 50)
+        .sort((a, b) => area(b) - area(a))
+    return largest ? String(largest.kCGWindowNumber) : ''
+}
+EOF
+}
+
+# Waits up to 10 seconds for a command to succeed.
+wait_for() {
+    problem=$1
+    shift
+    tries=0
+    until "$@"; do
+        tries=$((tries + 1))
+        if [ "$tries" -gt 100 ]; then
+            cat "$work/log" >&2
+            fail "$problem"
+        fi
+        wait_seconds 0.1
+    done
+}
+
+if [ "$query" = --settings ]; then
+    "$app/Helpers/Launcher Settings.app/Contents/MacOS/LauncherSettings" 2>"$work/log" &
+    process=$!
+    window_open() { [ -n "$(window_of_process)" ]; }
+    wait_for "the settings window never opened" window_open
+    wait_seconds 1
+    osascript - "$process" "$title" "$height" <<'EOF' >/dev/null
+on run {settingsID, pluginTitle, windowHeight}
+    tell application "System Events" to tell (first process whose unix id is (settingsID as integer))
+        set size of window 1 to {760, windowHeight as integer}
+        tell last row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1
+            -- The only plugin installed, unless Launcher refused its manifest.
+            if value of static text 1 of UI element 1 is not pluginTitle then error "the settings window doesn't list " & pluginTitle
+            set selected to true
+        end tell
+    end tell
+end run
+EOF
+else
+    # Plain grey behind the panel, so its glass shows nothing of what's open.
+    "$launcher/scripts/backdrop" &
+    backdrop=$!
+    wait_seconds 0.5
+    LAUNCHER_OPEN=$query "$app/MacOS/Launcher" 2>"$work/log" &
+    process=$!
+    panel_focused() { grep -q 'summon to focus' "$work/log"; }
+    wait_for "the panel never took focus; is the screen locked?" panel_focused
+    wait_seconds "$answer_seconds"
+    [ $# -eq 0 ] || "$launcher/scripts/press" "$@"
+fi
+wait_seconds 1
+
+window=$(window_of_process)
+[ -n "$window" ] || fail "the window closed before the capture; typing or clicking elsewhere hides the panel"
+screencapture -x -o -l "$window" "$file"
+sips -g dpiWidth "$file" | awk '/dpiWidth/ { exit !($2 >= 144) }' ||
+    fail "$file is blurred, from a screen that isn't Retina; focus a window on one and retry"
+echo "$file"
