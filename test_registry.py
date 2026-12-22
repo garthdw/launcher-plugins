@@ -137,6 +137,19 @@ class RegistryTest(RegistryCase):
         with self.assertRaisesRegex(registry.Problem, "too long"):
             self.run_quietly(registry.diff, base)
 
+    def test_only_the_tests_of_changed_plugins_kept_here_run(self):
+        def tests(result):
+            return f"import unittest\nclass T(unittest.TestCase):\n    def test(self): self.assertTrue({result})\n"
+
+        base = self.registry.commit({"plugins/one/test_one.py": tests(False)})
+        self.registry.commit(self.external({"test_two.py": tests(False)}))
+        self.assertEqual(self.run_quietly(registry.test, base), "")
+        self.registry.commit({"plugins/one/test_one.py": tests(True)})
+        self.assertEqual(self.run_quietly(registry.test, base), "tested one\n")
+        self.registry.commit({"plugins/one/test_one.py": tests(False)})
+        with self.assertRaisesRegex(registry.Problem, "(?s)one: .*FAILED"):
+            self.run_quietly(registry.test, self.registry.git("rev-parse", "HEAD^"))
+
     def test_a_published_version_stays_though_its_repository_is_gone(self):
         self.registry.commit(self.external({}))
         first = registry.build(INSTALLER, self.folder / "first")
