@@ -51,6 +51,16 @@ def get_json(url, params, timeout):
     return None if body is None else json.loads(body)
 
 
+def fetch(courier, reference, timeout):
+    """The courier's shipments; raises OSError or ValueError when it can't say."""
+    from http.client import HTTPException
+
+    try:
+        return courier.fetch(reference, timeout)
+    except (AttributeError, HTTPException, KeyError, TypeError) as error:
+        raise ValueError("it gave an answer that can't be read") from error
+
+
 def map_concurrently(function, items):
     if not items:
         return []
@@ -375,7 +385,7 @@ def needs_refresh(entry):
 def refresh_entry(entry):
     courier = COURIERS[entry["courier"]]
     try:
-        shipments = courier.fetch(entry["reference"], REFRESH_TIMEOUT)
+        shipments = fetch(courier, entry["reference"], REFRESH_TIMEOUT)
         return history_entry(shipment_data(courier, entry["reference"], shipments[0])) if shipments else entry
     except (OSError, ValueError):
         return entry
@@ -427,7 +437,7 @@ def look_up(couriers, reference):
 
     def ask(courier):
         try:
-            return [shipment_data(courier, reference, shipment) for shipment in courier.fetch(reference, LOOKUP_TIMEOUT)], None
+            return [shipment_data(courier, reference, shipment) for shipment in fetch(courier, reference, LOOKUP_TIMEOUT)], None
         except (OSError, ValueError) as error:
             return [], f"{courier.name} lookup failed: {error}"
 
