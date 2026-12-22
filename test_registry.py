@@ -159,6 +159,29 @@ class RegistryTest(RegistryCase):
         self.refused("wrong `reason`", write(**gone | {"reason": "a\x1b[2K"}))
         self.refused("nothing else", write(name="one"))
 
+    def test_a_plugin_is_dated_by_when_its_changes_reached_the_registry(self):
+        day = "2030-01-0{}T00:00:00Z".format
+
+        def on(number):
+            return mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": day(number)})
+
+        def dates():
+            folder = tempfile.mkdtemp(dir=self.folder)
+            return [(plugin["added"], plugin["modified"]) for plugin in registry.build(INSTALLER, folder)]
+
+        with on(1):
+            self.registry.git("commit", "--quiet", "--amend", "--no-edit")
+        with on(2):
+            self.registry.git("checkout", "--quiet", "-b", "change")
+            self.registry.commit({"plugins/one/run.sh": SCRIPT + "echo more\n"} | self.external({}))
+            self.registry.git("checkout", "--quiet", "main")
+        with on(3):
+            self.registry.git("merge", "--quiet", "--no-ff", "-m", "Merge", "change")
+        self.assertEqual(dates(), [(day(1), day(3)), (day(3), day(3))])
+        with on(4):
+            self.registry.commit(self.external({"more.txt": "more"}))
+        self.assertEqual(dates(), [(day(1), day(3)), (day(3), day(4))])
+
     def test_publishing_releases_new_versions_and_counts_every_version(self):
         plugin = registry.build(INSTALLER, self.folder / "dist")[0]
         tag = plugin["archive"].rsplit("/", 2)[1]

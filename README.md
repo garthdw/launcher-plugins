@@ -9,7 +9,7 @@ Plugins run with your permissions, without a sandbox. Every version here was rev
 - `launcher.toml` gives the oldest Launcher version a plugin works with.
 - `revoked.toml` lists versions that turned out to be harmful, which Launcher warns about and refuses to install.
 
-When a change merges, CI publishes each new version as a release that can't change afterwards, and lists it in `index.json` on the `index` branch, which Launcher reads.
+When a change merges, CI publishes each new version as a release that can't change afterwards, and lists it in `index.json` on the `index` branch, which Launcher reads. Each plugin's `added` and `modified` there are when its first and latest changes reached `main`.
 
 To add or update a plugin, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a harmful plugin, see [SECURITY.md](SECURITY.md).
 

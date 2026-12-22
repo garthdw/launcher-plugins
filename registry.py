@@ -25,6 +25,7 @@ import tempfile
 import threading
 import tomllib
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -249,6 +250,18 @@ def entry(installer, name, source, base, dist):
     }
 
 
+def dates(name):
+    """When a plugin was added to the registry and last modified there."""
+    # Along the first parents, so a merged change has the date of its merge, which is when it's published.
+    landed = git(
+        "log", "--first-parent", "--format=%ct", "HEAD", "--", f"plugins/{name}", f"external/{name}.toml"
+    ).split()
+    modified, added = (
+        datetime.fromtimestamp(int(seconds), UTC).strftime("%Y-%m-%dT%H:%M:%SZ") for seconds in (landed[0], landed[-1])
+    )
+    return {"added": added, "modified": modified}
+
+
 def build(installer, dist, base=RELEASES, previous=()):
     dist = Path(dist)
     listed = sources("HEAD")
@@ -267,7 +280,7 @@ def build(installer, dist, base=RELEASES, previous=()):
             problems.append(f"{name}: this version is in revoked.toml, so list another or none")
             continue
         plugin = {key: value for key, value in plugin.items() if key not in ("launcher", "downloads")}
-        plugins.append(plugin | ({"launcher": oldest[name]} if name in oldest else {}))
+        plugins.append(plugin | dates(name) | ({"launcher": oldest[name]} if name in oldest else {}))
     if problems:
         raise Problem("\n".join(problems))
     dist.mkdir(parents=True, exist_ok=True)
