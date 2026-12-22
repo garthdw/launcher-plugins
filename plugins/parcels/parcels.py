@@ -89,6 +89,8 @@ class Shipment:
     # Who actually carries it, when the courier books others.
     carrier: str | None = None
     parcels: int | None = None
+    # Tells apart shipments that share a reference, where the courier has any.
+    id: int | None = None
 
 
 def parse_events(raw_events, time_key):
@@ -136,6 +138,7 @@ class Shiplogic(Courier):
             due_to=raw.get("shipment_estimated_delivery_to"),
             route=" → ".join(filter(None, hubs)),
             parcels=raw.get("parcel_count"),
+            id=raw.get("shipment_id"),
         )
 
     def track_url(self, reference):
@@ -254,7 +257,7 @@ def save_history(entries):
 
 
 def entry_key(entry):
-    return entry.get("courier"), entry.get("reference")
+    return entry["courier"], entry["reference"], entry["shipment"]["id"]
 
 
 def humanise(status):
@@ -369,7 +372,7 @@ def history_item(entry):
         "icon": "clock",
         "action": {"fill": courier.query(reference)},
         "actions": [{"open_url": url}, {"copy": reference}, {"copy": url}, remove_action(reference)],
-        "data": {"courier": courier.key, "reference": reference},
+        "data": entry,
     }
 
 
@@ -386,7 +389,8 @@ def refresh_entry(entry):
     courier = COURIERS[entry["courier"]]
     try:
         shipments = fetch(courier, entry["reference"], REFRESH_TIMEOUT)
-        return history_entry(shipment_data(courier, entry["reference"], shipments[0])) if shipments else entry
+        found = [shipment_data(courier, entry["reference"], shipment) for shipment in shipments]
+        return next((history_entry(data) for data in found if entry_key(data) == entry_key(entry)), entry)
     except (OSError, ValueError):
         return entry
 
@@ -417,8 +421,8 @@ def history_items(entries):
 def handle_invoke(request):
     contribution = request.get("contribution")
     data = request.get("data") or {}
-    if data.get("courier") not in COURIERS or not data.get("reference"):
-        return {"error": "Missing courier or tracking reference"}
+    if not data:
+        return {"error": "Missing shipment"}
     others = [entry for entry in load_history() if entry_key(entry) != entry_key(data)]
 
     if contribution == "save":
