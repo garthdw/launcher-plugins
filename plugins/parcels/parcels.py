@@ -6,7 +6,7 @@ import re
 import sys
 import urllib.parse
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # The reference provider runs on ordinary launcher queries, so slow imports that only lookups and saves need are made there.
@@ -19,6 +19,8 @@ MIN_LOOKUP_CHARS = 4
 MIN_UNNAMED_LOOKUP_CHARS = 6
 LOOKUP_TIMEOUT = 8
 REFRESH_TIMEOUT = 4
+# Each pause in typing lists the saved shipments again, and couriers limit how often they answer.
+REFRESH_AFTER = timedelta(minutes=5)
 MAX_WORKERS = 8
 # Relative to the plugin's data folder, which main() makes the working directory.
 HISTORY_PATH = Path("history.json")
@@ -359,6 +361,11 @@ def history_entry(data):
     return {**data, "saved_at": datetime.now().astimezone().isoformat(timespec="seconds")}
 
 
+def needs_refresh(entry):
+    age = datetime.now().astimezone() - datetime.fromisoformat(entry["saved_at"])
+    return not entry["shipment"]["delivered_at"] and age > REFRESH_AFTER
+
+
 def refresh_entry(entry):
     courier = COURIERS[entry["courier"]]
     try:
@@ -369,7 +376,7 @@ def refresh_entry(entry):
 
 
 def refresh_history(entries):
-    pending = [entry for entry in entries if not entry["shipment"]["delivered_at"]]
+    pending = list(filter(needs_refresh, entries))
     if not pending:
         return entries
     refreshed = {entry_key(entry): entry for entry in map_concurrently(refresh_entry, pending)}

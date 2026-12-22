@@ -2,7 +2,7 @@ name = "parcels"
 title = "Parcels"
 description = """
 Tracks parcels sent with South African couriers. Needs Python 3.10 or later, which macOS doesn't come with.
-- `track ` lists saved shipments, refreshing any not yet delivered; press ↵ to look one up.
+- `track ` lists saved shipments, refreshing any not yet delivered that were last updated over 5 minutes ago; press ↵ to look one up.
 - `track <reference>` asks the courier its format suggests, then the rest of The Courier Guy, Fastway and Bob Go.
 - `track <courier> <reference>` asks one courier: `tcg`, `fastway`, `bobgo`, `parcelninja`, `ie` (Internet Express), `citi` (Citi-Sprint), `courierit`, `mte` (MTE Xpress), `klm` (KLM Express Logistics) or `urgentgo`.
 - Typing or pasting a Courier Guy reference such as `T000012345678`, a Fastway one such as `BR0012345678`, a Bob Go one such as `UAABC123` or a Parcelninja one such as `PNJ12345678` looks it up too. Six-character Courier Guy references need `track `.
